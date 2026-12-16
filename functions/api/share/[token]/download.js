@@ -20,7 +20,10 @@ export async function onRequest(context) {
     }
 
     const target = new URL('/file/' + share.file_id.split('/').map(encodeURIComponent).join('/'), url.origin);
-    const res = await fetch(target, { headers: request.headers });
+    // 通过 SELF service binding 调用本 Worker，避免公网自请求在 Workers 部署中失败
+    const res = env.SELF
+        ? await env.SELF.fetch(target, { headers: request.headers })
+        : await fetch(target, { headers: request.headers });
     if (!res.ok) return new Response('文件读取失败', { status: 502 });
 
     const fileName = share.file_id.split('/').pop();

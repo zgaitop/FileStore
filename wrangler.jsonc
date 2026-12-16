@@ -15,5 +15,11 @@
             "database_name": "filestore-db",
             "database_id": "568087f0-2510-42e8-bc07-02ab3576ba27"
         }
+    ],
+    "services": [
+        {
+            "binding": "SELF",
+            "service": "mycloud"
+        }
     ]
 }
