@@ -1,10 +1,19 @@
 {
-  "name": "mycloud",
-  "main": ".wrangler/pages-functions/index.js",
-  "compatibility_date": "2026-12-16",
-  "compatibility_flags": ["nodejs_compat"],
-  "assets": {
-    "directory": "./frontend-dist",
-    "binding": "ASSETS"
-  }
+    "name": "mycloud",
+    "main": ".wrangler/pages-functions/index.js",
+    "compatibility_date": "2026-12-16",
+    "compatibility_flags": [
+        "nodejs_compat"
+    ],
+    "assets": {
+        "directory": "./frontend-dist",
+        "binding": "ASSETS"
+    },
+    "d1_databases": [
+        {
+            "binding": "img_d1",
+            "database_name": "filestore-db",
+            "database_id": "568087f0-2510-42e8-bc07-02ab3576ba27"
+        }
+    ]
 }
