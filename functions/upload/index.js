@@ -38,6 +38,17 @@ export async function onRequest(context) {  // Contents of context object
 
     // 记录上传者归属（供多用户/组隔离使用）
     context.uploader = await getSessionUser(env, request);
+    const requestedGroupId = url.searchParams.get('groupId') || '';
+    if (context.uploader && requestedGroupId && requestedGroupId !== context.uploader.groupId) {
+        const membership = await env.img_d1
+            .prepare('SELECT 1 AS ok FROM user_groups WHERE group_id = ? AND user_id = ?')
+            .bind(requestedGroupId, context.uploader.id)
+            .first();
+        if (!membership) {
+            return createResponse('无权上传到该分组', { status: 403 });
+        }
+    }
+    context.uploadGroupId = requestedGroupId || (context.uploader ? (context.uploader.groupId || '') : '');
 
     // 获得上传IP
     const uploadIp = getUploadIp(request);    // 判断上传ip是否被封禁
@@ -183,7 +194,7 @@ async function processFileUpload(context, formdata = null) {
         Tags: [],
         OwnerId: context.uploader ? context.uploader.id : '',
         OwnerName: context.uploader ? (context.uploader.displayName || context.uploader.username) : '',
-        GroupId: url.searchParams.get('groupId') || (context.uploader ? (context.uploader.groupId || '') : '')
+        GroupId: context.uploadGroupId || ''
     };
 
     // 添加图片尺寸信息

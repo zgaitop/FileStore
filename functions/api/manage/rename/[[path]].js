@@ -4,6 +4,7 @@ import { moveFileInIndex } from "../../../utils/indexManager.js";
 import { getDatabase } from '../../../utils/databaseAdapter.js';
 import { sanitizeUploadFolder } from "../../../upload/uploadTools.js";
 import { WebDAVAPI } from "../../../utils/storage/webdavAPI.js";
+import { canAccessFile } from "../../../utils/auth/fileAccess.js";
 import {
     resolveS3Credentials,
     resolveWebDAVCredentials,
@@ -52,6 +53,17 @@ export async function onRequest(context) {
                 message: 'File ID is required.',
             }), {
                 status: 400,
+                headers: { 'Content-Type': 'application/json', ...corsHeaders },
+            });
+        }
+
+        const access = await canAccessFile(context, fileId, { write: true });
+        if (!access.allowed) {
+            return new Response(JSON.stringify({
+                success: false,
+                message: access.message,
+            }), {
+                status: access.status || 403,
                 headers: { 'Content-Type': 'application/json', ...corsHeaders },
             });
         }

@@ -106,10 +106,14 @@ export async function onRequest(context) {
         }
 
         // 当前用户可见范围（管理员=全部，普通用户=自己+所有加入的组+被授权的盘）
-        const scope = await resolveFileScope(context.env, request);
+        const scope = await resolveFileScope(context["env"], request, context.data.auth?.authType);
+        if (!scope) return json({ code: -1, message: '未登录' }, 401);
 
         // 如果指定了 groupId，覆盖 scope 为只看该组的文件
         if (groupId) {
+            if (!scope.isAdmin && scope.groupId !== groupId && !(scope.groupIds || []).includes(groupId)) {
+                return json({ code: -1, message: '无权查看该分组文件' }, 403);
+            }
             scope.groupIds = [groupId];
             scope.groupId = groupId;
         }

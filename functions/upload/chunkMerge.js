@@ -173,7 +173,7 @@ async function handleChannelBasedMerge(context, uploadId, totalChunks, originalF
             Tags: [],
             OwnerId: context.uploader ? context.uploader.id : '',
             OwnerName: context.uploader ? (context.uploader.displayName || context.uploader.username) : '',
-            GroupId: context.uploader ? (context.uploader.groupId || '') : ''
+            GroupId: context.uploadGroupId || (context.uploader ? (context.uploader.groupId || '') : '')
         };
 
         // 收集所有已上传的分块信息

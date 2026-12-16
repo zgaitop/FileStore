@@ -6,6 +6,7 @@ import { logRequestActivity } from '../../../utils/activityLog.js';
 import { DiscordAPI } from '../../../utils/storage/discordAPI.js';
 import { HuggingFaceAPI } from '../../../utils/storage/huggingfaceAPI.js';
 import { WebDAVAPI } from '../../../utils/storage/webdavAPI.js';
+import { canAccessFile } from '../../../utils/auth/fileAccess.js';
 import {
     resolveDiscordCredentials,
     resolveHuggingFaceCredentials,
@@ -51,11 +52,16 @@ export async function onRequest(context) {
                 const listResponse = await fetch(listRequest);
                 const listData = await listResponse.json();
 
-                const files = listData.files;
+                const files = listData.data?.files || listData.files || [];
 
                 // 处理当前文件夹下的所有文件
                 for (const file of files) {
-                    const fileId = file.name;
+                    const fileId = file.id || file.name;
+                    const access = await canAccessFile(context, fileId, { write: true });
+                    if (!access.allowed) {
+                        failedFiles.push(fileId);
+                        continue;
+                    }
                     const cdnUrl = `https://${url.hostname}/file/${fileId}`;
 
                     const success = await deleteFile(env, fileId, cdnUrl, url);
@@ -67,7 +73,7 @@ export async function onRequest(context) {
                 }
 
                 // 将子文件夹添加到队列
-                const directories = listData.directories;
+                const directories = listData.data?.directories || listData.directories || [];
                 for (const dir of directories) {
                     folderQueue.push({
                         path: dir
@@ -109,6 +115,13 @@ export async function onRequest(context) {
         // 解码params.path
         params.path = decodeURIComponent(params.path);
         const fileId = params.path.split(',').join('/');
+        const access = await canAccessFile(context, fileId, { write: true });
+        if (!access.allowed) {
+            return new Response(JSON.stringify({ success: false, error: access.message }), {
+                status: access.status || 403,
+                headers: { 'Content-Type': 'application/json', ...corsHeaders }
+            });
+        }
         const cdnUrl = `https://${url.hostname}/file/${fileId}`;
 
         const success = await deleteFile(env, fileId, cdnUrl, url);

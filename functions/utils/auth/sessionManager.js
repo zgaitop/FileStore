@@ -126,6 +126,11 @@ export async function destroySession(env, request, authType) {
         const token = getCookieValue(request, cookieName);
         if (token) {
             await db.delete(`${SESSION_PREFIX}${token}`);
+            if (authType === 'user' && env.img_d1 && typeof env.img_d1.prepare === 'function') {
+                try {
+                    await env.img_d1.prepare('DELETE FROM other_data WHERE key = ?').bind('manage@session@user_' + token).run();
+                } catch (e) { /* 忽略清理失败，会话主记录已删除 */ }
+            }
         }
         return buildSessionCookie(cookieName, '', 0, secure);
     } else {
@@ -135,6 +140,11 @@ export async function destroySession(env, request, authType) {
             const token = getCookieValue(request, cookieName);
             if (token) {
                 await db.delete(`${SESSION_PREFIX}${token}`);
+                if (type === 'user' && env.img_d1 && typeof env.img_d1.prepare === 'function') {
+                    try {
+                        await env.img_d1.prepare('DELETE FROM other_data WHERE key = ?').bind('manage@session@user_' + token).run();
+                    } catch (e) { /* 忽略清理失败，会话主记录已删除 */ }
+                }
             }
             cookies.push(buildSessionCookie(cookieName, '', 0, secure));
         }

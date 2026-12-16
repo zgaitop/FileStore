@@ -4,6 +4,7 @@ import { moveFileInIndex, batchMoveFilesInIndex } from "../../../utils/indexMana
 import { getDatabase } from '../../../utils/databaseAdapter.js';
 import { sanitizeUploadFolder } from "../../../upload/uploadTools.js";
 import { WebDAVAPI } from "../../../utils/storage/webdavAPI.js";
+import { canAccessFile } from "../../../utils/auth/fileAccess.js";
 import {
     resolveS3Credentials,
     resolveWebDAVCredentials,
@@ -45,13 +46,18 @@ export async function onRequest(context) {
                 const listResponse = await fetch(listRequest);
                 const listData = await listResponse.json();
 
-                const files = listData.files;
+                const files = listData.data?.files || listData.files || [];
                 const folderDist = currentFolder.dist === '' ? curFolderName : `${currentFolder.dist}/${curFolderName}`;
 
                 // 处理当前文件夹下的所有文件
                 for (const file of files) {
-                    const fileId = file.name;
-                    const fileName = file.name.split('/').pop();
+                    const fileId = file.id || file.name;
+                    const access = await canAccessFile(context, fileId, { write: true });
+                    if (!access.allowed) {
+                        failedFiles.push(fileId);
+                        continue;
+                    }
+                    const fileName = (file.fileName || file.name || fileId).split('/').pop();
                     const newFileId = `${folderDist}/${fileName}`;
                     const cdnUrl = `https://${url.hostname}/file/${fileId}`;
 
@@ -64,7 +70,7 @@ export async function onRequest(context) {
                 }
 
                 // 将子文件夹添加到队列
-                const directories = listData.directories;
+                const directories = listData.data?.directories || listData.directories || [];
                 for (const dir of directories) {
                     folderQueue.push({
                         path: dir,
@@ -103,6 +109,13 @@ export async function onRequest(context) {
         // 解码params.path
         params.path = decodeURIComponent(params.path);
         const fileId = params.path.split(',').join('/');
+        const access = await canAccessFile(context, fileId, { write: true });
+        if (!access.allowed) {
+            return new Response(JSON.stringify({
+                success: false,
+                error: access.message
+            }), { status: access.status || 403 });
+        }
         const fileKey = fileId.split('/').pop();
         const newFileId = dist === '' ? fileKey : `${dist}/${fileKey}`;
         const cdnUrl = `https://${url.hostname}/file/${fileId}`;

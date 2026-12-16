@@ -501,6 +501,67 @@ const DROP_OVERLAY='<div class="drop-overlay" id="dropOverlay" style="display:no
 let state={files:[],selected:new Set(),selectMode:false,currentDir:'',search:'',sort:'date-desc',order:'desc',view:'list',nav:'all',uploadChannel:'auto',quota:{used:0,total:0,selfUsed:0,othersUsed:0,available:0},channels:[],r2Quota:{used:0,total:0},theme:localStorage.getItem('theme')||'dark',start:0,count:50,hasMore:true,loading:false,friends:[],chatMessages:[],chatFriend:null,unread:0,currentView:'files',groups:[],activityLogs:[],grants:{grantedByMe:[],grantedToMe:[]},totalCount:0,folders:[],openFolders:new Set(),allFilesOpen:false};
 let currentUserProfile={};
 let chatPollTimerId=null;
+let siteConfig={};
+let configuredChannelApplied=false;
+
+function applyConfiguredChannel(){
+  if(configuredChannelApplied)return;
+  const type=String(siteConfig.defaultUploadChannel||'').trim();
+  if(!type||!state.channels||!state.channels.length)return;
+  if(state.uploadChannel&&state.uploadChannel!=='auto')return;
+  const wantedName=String(siteConfig.defaultChannelName||'').trim();
+  const list=(state.channels||[]).filter(c=>c.connectable!==false);
+  let match=list.find(c=>{
+    const key=String(c.key||c.channel||'');
+    if(key!==type)return false;
+    if(!wantedName)return true;
+    const name=String(c.channelInstance||(c.savePath==='environment variable'?c.name:''));
+    return name===wantedName;
+  });
+  if(!match&&!wantedName)match=list.find(c=>String(c.key||c.channel||'')===type);
+  if(!match)return;
+  state.uploadChannel=channelOptionValue(match);
+  configuredChannelApplied=true;
+  renderChannelSelectors();
+}
+
+function applySiteConfig(){
+  const title=String(siteConfig.siteTitle||'FileStore网盘');
+  const desc=String(siteConfig.siteDesc||'');
+  document.title=title;
+  if(desc){
+    let meta=document.querySelector('meta[name="description"]');
+    if(!meta){meta=document.createElement('meta');meta.name='description';document.head.appendChild(meta);}
+    meta.content=desc;
+  }
+  document.querySelectorAll('.login-title,.sidebar-logo-text,.topbar-logo-text').forEach(el=>{el.textContent=title});
+  const domain=desc||location.host;
+  document.querySelectorAll('.login-subtitle,.sidebar-domain,.topbar-domain').forEach(el=>{el.textContent=domain});
+  const main=document.querySelector('.main-layout');
+  if(main){
+    let box=document.getElementById('siteAnnouncement');
+    if(siteConfig.announcement){
+      if(!box){
+        box=document.createElement('div');
+        box.id='siteAnnouncement';
+        box.style.cssText='margin:12px 20px 0;padding:10px 14px;border-radius:12px;background:var(--surface);border:1px solid var(--border);font-size:13px;line-height:1.7;color:var(--text2)';
+        const content=main.querySelector('.content');
+        if(content)content.prepend(box);else main.prepend(box);
+      }
+      box.innerHTML=String(siteConfig.announcement);
+    }else if(box){box.remove();}
+  }
+  applyConfiguredChannel();
+}
+
+async function loadSiteConfig(){
+  try{
+    const r=await fetch('/api/userConfig',{cache:'no-store'});
+    if(!r.ok)return;
+    const d=await r.json();
+    if(d&&typeof d==='object'&&!Array.isArray(d)){siteConfig=d;applySiteConfig();}
+  }catch(e){}
+}
 
 async function checkSession(){
   const r=await fetch('/api/auth/sessionCheck');
@@ -513,7 +574,7 @@ async function checkSession(){
   showLoginPage();
 }
 
-function showLoginPage(){const app=document.getElementById('app');app.innerHTML=LOGIN_PAGE+'<button class="theme-toggle" id="themeToggle"></button>';updateThemeBtn();document.getElementById('themeToggle').addEventListener('click',toggleTheme);const inp=document.getElementById('loginInput');const pass=document.getElementById('loginPass');const btn=document.getElementById('loginBtn');const submit=()=>doLogin();[inp,pass].forEach(el=>el&&el.addEventListener('keydown',e=>{if(e.key==='Enter')submit()}));btn.addEventListener('click',submit);setTimeout(()=>inp.focus(),100)}
+function showLoginPage(){const app=document.getElementById('app');app.innerHTML=LOGIN_PAGE+'<button class="theme-toggle" id="themeToggle"></button>';updateThemeBtn();document.getElementById('themeToggle').addEventListener('click',toggleTheme);const inp=document.getElementById('loginInput');const pass=document.getElementById('loginPass');const btn=document.getElementById('loginBtn');const submit=()=>doLogin();[inp,pass].forEach(el=>el&&el.addEventListener('keydown',e=>{if(e.key==='Enter')submit()}));btn.addEventListener('click',submit);setTimeout(()=>inp.focus(),100);applySiteConfig()}
 
 async function doLogin(){
   const inp=document.getElementById('loginInput');
@@ -550,7 +611,7 @@ if(document.getElementById('batchMoveBtn'))document.getElementById('batchMoveBtn
 if(document.getElementById('sidebarLogout'))document.getElementById('sidebarLogout').addEventListener('click',doLogout);
 if(document.getElementById('menuBtn'))document.getElementById('menuBtn').addEventListener('click',()=>toggleSidebar());
 if(document.getElementById('sidebarMask'))document.getElementById('sidebarMask').addEventListener('click',()=>toggleSidebar(false));
-setupCollapsibles();enhanceSelects();setupNav();setupDragDrop();setupPaste();setupScroll();loadChannelTypes();loadQuota();loadFolders();loadFiles();loadTags();loadUserProfile();loadChannels();loadGroups();loadActivityLogs();loadFriendsList();pollUnread()}
+setupCollapsibles();enhanceSelects();setupNav();setupDragDrop();setupPaste();setupScroll();loadChannelTypes();loadQuota();loadFolders();loadFiles();loadTags();loadUserProfile();loadChannels();loadGroups();loadActivityLogs();loadFriendsList();pollUnread();applySiteConfig()}
 
 function setupNav(){const nav=document.querySelector('.sidebar-nav');if(!nav)return;
 nav.addEventListener('click',e=>{
@@ -876,7 +937,7 @@ function renderChannels(arr){const c=document.getElementById('channelsContainer'
   updateStorageBar();
 }
 
-async function loadChannels(){const r=await fetch('/api/channels');const d=await r.json();if(d.code===0&&d.data){renderChannels(d.data);state.maxUploadMB=d.maxSize||0}}
+async function loadChannels(){const r=await fetch('/api/channels');const d=await r.json();if(d.code===0&&d.data){renderChannels(d.data);state.maxUploadMB=d.maxSize||0;applyConfiguredChannel()}}
 
 async function loadGroups(){const r=await fetch('/api/user/groups');const d=await r.json();if(d.code!==0)return;const groups=(d.data&&d.data.groups)||[];state.groups=groups;const c=document.getElementById('groupsContainer');if(!c)return;const titleEl=document.getElementById('activityTitle');if(titleEl)titleEl.textContent=groups.length>0?'组内动态':'个人动态';if(groups.length===0){c.innerHTML='<div style="padding:4px 12px;font-size:11px;color:var(--text3)">未加入任何组</div>';const gsf=document.getElementById('groupSharedFolders');if(gsf)gsf.innerHTML='';return}c.innerHTML=groups.map(g=>'<div class="sidebar-group" onclick="showGroupDetail(\''+escHtml(g.id)+'\')" style="cursor:pointer"><div class="sidebar-group-name">'+escHtml(g.name)+'<span style="float:right;font-size:11px;font-weight:400;color:var(--text3)">'+g.members.length+' 人</span></div><div class="sidebar-group-members">'+g.members.map(m=>'<div class="sidebar-group-member" title="'+escHtml(m.displayName)+'">'+avatarHTML(m,28)+'</div>').join('')+'</div></div>').join('');const gsf=document.getElementById('groupSharedFolders');if(gsf){gsf.innerHTML=groups.map(g=>'<div class="sidebar-nav-item tree-row tree-sub" data-group-id="'+escHtml(g.id)+'" onclick="openGroupSharedFolder(\''+escHtml(g.id)+'\',\''+escHtml(g.name)+'\')"><span class="tree-chev empty"></span><div style="width:18px;height:18px;border-radius:50%;background:var(--surface);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden">'+(g.avatar?'<img src="'+escHtml(g.avatar)+'" style="width:100%;height:100%;object-fit:cover">':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:12px;height:12px;color:var(--text3)"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>')+'</div><span class="tree-label">'+escHtml(g.name)+'的共享文件夹</span></div>').join('')}}
 
@@ -1634,7 +1695,7 @@ async function loadTags(){const r=await fetch('/api/userConfig');const d=await r
 
 document.addEventListener('click',()=>closeAllDropdowns());
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeAllDropdowns()});
-document.addEventListener('DOMContentLoaded',()=>{applyTheme(state.theme);checkSession();document.addEventListener('keydown',e=>{if(e.key==='Escape')closeAllModals()});document.addEventListener('click',e=>{if(!e.target.closest('.context-menu'))hideContextMenu()})});
+document.addEventListener('DOMContentLoaded',()=>{applyTheme(state.theme);loadSiteConfig();checkSession();document.addEventListener('keydown',e=>{if(e.key==='Escape')closeAllModals()});document.addEventListener('click',e=>{if(!e.target.closest('.context-menu'))hideContextMenu()})});
 </script>
 </body>
 </html>

@@ -2,6 +2,34 @@ import { getDatabase } from '../../utils/databaseAdapter.js';
 import { filterAutoDeleteTokens } from '../../utils/auth/tokenExpiration.js';
 import { getSessionUser } from '../../utils/auth/currentUser.js';
 
+const TOKEN_PREFIX = 'imgbed_';
+const textEncoder = new TextEncoder();
+
+function timingSafeEqual(a, b) {
+    if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
+    let diff = 0;
+    for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+    return diff === 0;
+}
+
+async function hashApiToken(token) {
+    const digest = await crypto.subtle.digest('SHA-256', textEncoder.encode(String(token)));
+    return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function tokenHint(token) {
+    const value = String(token || '');
+    return value ? value.slice(0, 15) + '...' : '';
+}
+
+async function migrateTokenRecord(record) {
+    if (!record || typeof record.token !== 'string' || !record.token) return false;
+    record.tokenHash = await hashApiToken(record.token);
+    record.tokenPrefix = tokenHint(record.token);
+    delete record.token;
+    return true;
+}
+
 export async function onRequest(context) {
     // API Token管理，支持创建、删除、列出Token
     const {
@@ -13,11 +41,9 @@ export async function onRequest(context) {
     const url = new URL(request.url)
     const method = request.method
 
-    // GET - 获取所有Token列表
-    // ?reveal=<tokenId> 时，仅该条返回完整 token 值（供「复制完整 Token」用）
+    // GET - 获取所有Token列表（只返回不可逆提示，完整 Token 仅在创建时显示）
     if (method === 'GET') {
-        const revealId = url.searchParams.get('reveal');
-        const payload = await getApiTokens(db, revealId)
+        const payload = await getApiTokens(db)
         return new Response(JSON.stringify({
             code: 0,
             data: payload,
@@ -114,19 +140,24 @@ export async function onRequest(context) {
     return new Response('Method not allowed', { status: 405 })
 }
 
-// 获取所有API Token
-// revealId: 若传入某个 token 的 id，则仅该条返回完整 token，其余一律打码
-async function getApiTokens(db, revealId = null) {
+// 获取所有API Token（完整值只在创建时返回一次）
+async function getApiTokens(db) {
     const settingsStr = await db.get('manage@sysConfig@security')
     const settings = settingsStr ? JSON.parse(settingsStr) : {}
     const tokens = settings.apiTokens?.tokens || {}
-    
+
+    // 兼容旧数据：把历史明文字段升级为哈希，之后任何接口都不能再 reveal
+    let changed = false;
+    for (const record of Object.values(tokens)) {
+        if (await migrateTokenRecord(record)) changed = true;
+    }
+
     // 将 tokens 对象转为数组，并应用向后兼容默认值
     // 过滤掉 internal 类型的 token（不展示在安全设置的 token 列表中）
     const tokenArray = Object.keys(tokens)
         .filter(id => tokens[id].type !== 'internal')
         .map(id => {
-            const token = tokens[id]
+            const token = tokens[id];
             return {
                 id,
                 name: token.name,
@@ -134,42 +165,34 @@ async function getApiTokens(db, revealId = null) {
                 permissions: token.permissions,
                 createdAt: token.createdAt,
                 updatedAt: token.updatedAt,
-                token: token.token,
+                token: token.tokenPrefix || '',
                 expiresAt: token.expiresAt ?? null,
                 autoDelete: token.autoDelete ?? false
-            }
-        })
-    
+            };
+        });
+
     // 使用 filterAutoDeleteTokens 识别需要自动删除的 Token
-    const { toDelete, toKeep } = filterAutoDeleteTokens(tokenArray)
-    
-    // 从数据库中删除符合自动删除条件的 Token
+    const { toDelete, toKeep } = filterAutoDeleteTokens(tokenArray);
     if (toDelete.length > 0) {
-        for (const t of toDelete) {
-            delete settings.apiTokens.tokens[t.id]
-        }
-        await db.put('manage@sysConfig@security', JSON.stringify(settings))
+        for (const t of toDelete) delete settings.apiTokens.tokens[t.id];
+        changed = true;
     }
-    
-    // 返回时不包含实际token值（除非显式 reveal），只返回基本信息
-    const tokenList = toKeep.map(t => {
-        const full = t.token || ''
-        const revealed = !!(revealId && t.id === revealId)
-        return {
-            id: t.id,
-            name: t.name,
-            owner: t.owner,
-            permissions: t.permissions,
-            createdAt: t.createdAt,
-            updatedAt: t.updatedAt,
-            token: revealed ? full : (full ? full.substr(0, 15) + '...' : ''),
-            revealed,
-            expiresAt: t.expiresAt,
-            autoDelete: t.autoDelete
-        }
-    })
-    
-    return { tokens: tokenList }
+    if (changed) await db.put('manage@sysConfig@security', JSON.stringify(settings));
+
+    const tokenList = toKeep.map(t => ({
+        id: t.id,
+        name: t.name,
+        owner: t.owner,
+        permissions: t.permissions,
+        createdAt: t.createdAt,
+        updatedAt: t.updatedAt,
+        token: t.token || '',
+        revealed: false,
+        expiresAt: t.expiresAt,
+        autoDelete: t.autoDelete
+    }));
+
+    return { tokens: tokenList };
 }
 
 // 创建新的API Token
@@ -183,12 +206,15 @@ export async function createApiToken(db, name, permissions, owner, expiresAt = n
     
     const tokenId = generateTokenId()
     const token = generateApiToken()
+    const tokenHash = await hashApiToken(token)
+    const tokenPrefix = tokenHint(token)
     const now = new Date().toISOString()
     
     const tokenData = {
         id: tokenId,
         name,
-        token,
+        tokenHash,
+        tokenPrefix,
         owner,
         permissions,
         type,
@@ -262,7 +288,7 @@ function generateApiToken() {
     const array = new Uint8Array(32);
     crypto.getRandomValues(array);
     const hex = Array.from(array).map(b => b.toString(16).padStart(2, '0')).join('');
-    return 'imgbed_' + hex;
+    return TOKEN_PREFIX + hex;
 }
 
 // 生成Token ID（使用密码学安全随机数）
@@ -274,43 +300,58 @@ function generateTokenId() {
 
 // 根据Token获取权限（供其他API使用）
 export async function getTokenPermissions(db, token) {
-    const settingsStr = await db.get('manage@sysConfig@security')
-    const settings = settingsStr ? JSON.parse(settingsStr) : {}
-    const tokens = settings.apiTokens?.tokens || {}
-    
-    // 查找匹配的token
-    for (const tokenId in tokens) {
-        if (tokens[tokenId].token === token) {
-            return tokens[tokenId].permissions
-        }
-    }
-    
-    return null
+    const tokenData = await getTokenData(db, token);
+    return tokenData ? tokenData.permissions : null;
 }
 
 // 根据Token获取完整数据对象（供tokenValidator使用）
 export async function getTokenData(db, token) {
-    const settingsStr = await db.get('manage@sysConfig@security')
-    const settings = settingsStr ? JSON.parse(settingsStr) : {}
-    const tokens = settings.apiTokens?.tokens || {}
-    
-    // 查找匹配的token
+    if (typeof token !== 'string' || !token) return null;
+
+    const settingsStr = await db.get('manage@sysConfig@security');
+    const settings = settingsStr ? JSON.parse(settingsStr) : {};
+    const tokens = settings.apiTokens?.tokens || {};
+    const inputHash = await hashApiToken(token);
+    let matchedId = null;
+    let matched = null;
+    let changed = false;
+
     for (const tokenId in tokens) {
-        if (tokens[tokenId].token === token) {
-            const t = tokens[tokenId]
-            return {
-                id: t.id,
-                name: t.name,
-                token: t.token,
-                owner: t.owner,
-                permissions: t.permissions,
-                createdAt: t.createdAt,
-                updatedAt: t.updatedAt,
-                expiresAt: t.expiresAt ?? null,
-                autoDelete: t.autoDelete ?? false
-            }
+        const t = tokens[tokenId];
+        if (!t) continue;
+        let ok = false;
+        if (typeof t.tokenHash === 'string' && t.tokenHash) {
+            ok = timingSafeEqual(t.tokenHash, inputHash);
+        } else if (typeof t.token === 'string' && t.token) {
+            // 旧版本把 token 明文存在 settings 中；首次匹配成功后立即迁移。
+            ok = timingSafeEqual(t.token, token);
         }
+        if (!ok) continue;
+
+        matchedId = tokenId;
+        matched = t;
+        if (typeof t.token === 'string' && t.token) {
+            t.tokenHash = inputHash;
+            t.tokenPrefix = tokenHint(token);
+            delete t.token;
+            changed = true;
+        }
+        break;
     }
-    
-    return null
+
+    if (changed) await db.put('manage@sysConfig@security', JSON.stringify(settings));
+    if (!matched) return null;
+
+    return {
+        id: matched.id || matchedId,
+        name: matched.name,
+        token,
+        owner: matched.owner,
+        permissions: matched.permissions,
+        type: matched.type,
+        createdAt: matched.createdAt,
+        updatedAt: matched.updatedAt,
+        expiresAt: matched.expiresAt ?? null,
+        autoDelete: matched.autoDelete ?? false
+    };
 }

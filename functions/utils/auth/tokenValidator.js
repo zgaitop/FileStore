@@ -81,22 +81,5 @@ export async function getTokenInfo(request, kv) {
         return null;
     }
 
-    // 从KV中获取Token信息
-    const settingsStr = await kv.get('manage@sysConfig@security');
-    const settings = settingsStr ? JSON.parse(settingsStr) : {};
-    const tokens = settings.apiTokens?.tokens || {};
-    
-    // 查找匹配的token
-    for (const tokenId in tokens) {
-        if (tokens[tokenId].token === token) {
-            const t = tokens[tokenId];
-            return {
-                ...t,
-                expiresAt: t.expiresAt ?? null,
-                autoDelete: t.autoDelete ?? false
-            };
-        }
-    }
-    
-    return null;
+    return await getTokenData(kv, token);
 }

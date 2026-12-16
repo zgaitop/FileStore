@@ -13,6 +13,7 @@
 import { HuggingFaceAPI } from '../../utils/storage/huggingfaceAPI.js';
 import { fetchUploadConfig } from '../../utils/sysConfig.js';
 import { userAuthCheck, UnauthorizedResponse } from '../../utils/auth/userAuth.js';
+import { getSessionUser } from '../../utils/auth/currentUser.js';
 import { buildUniqueFileId, getUploadIp, isBlockedUploadIp, createResponse } from '../uploadTools.js';
 
 export async function onRequestPost(context) {
@@ -26,6 +27,7 @@ export async function onRequestPost(context) {
         if (!await userAuthCheck(env, url, request, requiredPermission)) {
             return UnauthorizedResponse('Unauthorized');
         }
+        context.uploader = await getSessionUser(env, request);
 
         // 检查上传IP是否被封禁
         const uploadIp = getUploadIp(request);

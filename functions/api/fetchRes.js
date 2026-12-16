@@ -112,7 +112,7 @@ export async function onRequest(context) {
 
     // 双重鉴权检查
     const url = new URL(request.url);
-    const { authorized } = await dualAuthCheck(env, url, request);
+    const { authorized } = await dualAuthCheck(env, url, request, 'list');
     if (!authorized) {
         return new Response(JSON.stringify({ error: 'Unauthorized' }), {
             status: 401,

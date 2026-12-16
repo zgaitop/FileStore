@@ -22,7 +22,7 @@ export async function onRequestGet(context) {
     const url = new URL(request.url);
     
     // 双重鉴权：用户端或管理端任意一个通过即可
-    const authResult = await dualAuthCheck(env, url, request);
+    const authResult = await dualAuthCheck(env, url, request, 'list');
     if (!authResult.authorized) {
         return new Response('Unauthorized', { status: 401 });
     }

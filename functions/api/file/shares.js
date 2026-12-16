@@ -5,6 +5,7 @@
  */
 import { getSessionUser } from '../../utils/auth/currentUser.js';
 import { logActivity } from '../../utils/activityLog.js';
+import { canAccessFile } from '../../utils/auth/fileAccess.js';
 
 const ALLOWED_EXPIRES = [1, 24, 72, 168, 720];
 
@@ -40,6 +41,8 @@ export async function onRequest(context) {
         const body = await request.json();
         const { fileId, shareType, sharedWith, hasCode, code, expiresHours } = body;
         if (!fileId) return json({ code: -1, message: '缺少文件ID' }, 400);
+        const access = await canAccessFile(context, fileId, { write: false });
+        if (!access.allowed) return json({ code: -1, message: access.message }, access.status || 403);
 
         // 好友直发：不带 token，仅记录授权关系（聊天发文件用）
         if (shareType === 'friend') {

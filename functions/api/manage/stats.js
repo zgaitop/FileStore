@@ -18,7 +18,8 @@ export async function onRequest(context) {
     const url = new URL(request.url);
 
     try {
-        const scope = await resolveFileScope(context.env, request);
+        const scope = await resolveFileScope(context["env"], request, context.data.auth?.authType);
+        if (!scope) return json({ code: -1, message: '未登录' }, 401);
         const now = Date.now();
         const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
         const weekStart = new Date(); weekStart.setDate(weekStart.getDate() - weekStart.getDay()); weekStart.setHours(0, 0, 0, 0);

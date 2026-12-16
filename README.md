@@ -1,3 +1,7 @@
+# FileStore
+
+GitHub: <https://github.com/zgaitop/FileStore>
+
 <p align="center">
   <img src="icon.png" width="120" alt="FileStore Logo" style="border-radius: 20px;">
 </p>
@@ -49,16 +53,19 @@ FileStore 是一个基于 **Cloudflare Pages** 搭建的免费自建网盘。无
 | 功能 | 说明 |
 |------|------|
 | 📤 多通道上传 | Telegram / R2 / S3 / Discord / HuggingFace / WebDAV |
-| 👥 多用户系统 | 用户名登录，独立存储配额 |
+| 👥 多用户系统 | 用户名 + 密码登录，独立存储配额 |
+| 🔑 密码与锁定 | 管理员设置用户密码；连续 5 次输错锁定 24 小时，管理员可解锁 |
 | 🏠 组共享网盘 | 创建组、加入组、组内共享文件 |
 | 💬 好友私聊 | 搜索用户、添加好友、实时聊天 |
-| 🔗 文件分享 | 提取码 + 有效期 + 浏览/下载统计 |
+| 🔗 文件分享 | 提取码 + 有效期 + 浏览/下载统计 + 分享页用户名脱敏 |
 | 📁 文件夹管理 | 多级文件夹、拖拽移动、批量操作 |
 | 🎨 深色/浅色主题 | 自动跟随系统或手动切换 |
 | 📱 手机适配 | 完整移动端支持 |
 | 🔍 在线预览 | 图片/视频/音频/文本在线预览 |
 | 📊 操作日志 | 90 天操作记录，全链路追踪 |
 | 🔐 管理后台 | 用户管理、通道配置、系统设置 |
+| 🛡 API Token | 管理员创建 upload/list/delete/manage 权限 Token，创建后只显示一次 |
+| ⚙ 系统设置 | 站点标题、描述、默认上传通道、公告、上传大小限制，保存后回写表单和前台页面 |
 
 ## 🚀 部署指南
 
@@ -80,7 +87,13 @@ FileStore 是一个基于 **Cloudflare Pages** 搭建的免费自建网盘。无
      - **Build output directory:** `frontend-dist`
      - **Node.js version:** `18` 或 `20`
 
-3. **配置环境变量**（在 Pages 项目 → 设置 → 环境变量）
+3. **配置数据库与绑定**
+   - 创建 Cloudflare D1 数据库，按文件名顺序执行 `database/migrations/` 中尚未执行的 SQL，并绑定为 `img_d1`。
+   - 可选：绑定 KV 命名空间为 `img_url`（旧版 KV 存储模式）。
+   - 在 Pages 项目的服务绑定中添加 `SELF`，指向上线后的同一个 Pages 服务；否则部分分享下载会失败。
+   - 最新的 `0011_add_user_password_security.sql` 会增加用户密码盐、登录失败次数和锁定时间字段，升级已有部署时需要执行。
+
+4. **配置环境变量**（在 Pages 项目 → 设置 → 环境变量）
 
    至少配置一个存储通道才能上传文件，推荐 Telegram：
 
@@ -91,13 +104,54 @@ FileStore 是一个基于 **Cloudflare Pages** 搭建的免费自建网盘。无
 
    其他通道见 [存储通道配置](STORAGE.md)。
 
-4. **重新部署** — 添加环境变量后需在项目 → 部署中点击"重新部署"
+   登录相关环境变量（可选）：
+
+   | 变量名 | 说明 | 必需 |
+   | :--- | :--- | :---: |
+   | `BASIC_USER` | 管理员初始用户名 | 可选（推荐） |
+   | `BASIC_PASS` | 管理员初始密码，建议在后台「安全设置」中配置后保存为 PBKDF2 哈希 | 可选（推荐） |
+   | `AUTH_CODE` | 旧版全局用户认证码回退 | 可选 |
+   | `RESET_KEY` | 应急重置认证配置的密钥，用于 `/api/auth/resetAuth?key=...`；使用后建议更换或移除 | 可选 |
+
+5. **重新部署** — 添加环境变量、绑定或迁移后需在项目 → 部署中点击"重新部署"
 
 ### 首次登录
 
 - 访问你的 Pages 域名
-- 输入任意用户名即可进入（无需密码）
-- 管理后台：访问 `/admin.html`，输入用户名登录（首次登录会自动创建管理员）
+- 普通用户使用管理员在「用户管理」里创建的账号，输入用户名和密码登录
+- 管理后台：访问 `/admin.html` 登录管理员账号
+
+### 密码与账号安全
+
+- 普通用户密码由管理员在后台「用户管理」中设置或重置；用户登录页不再允许无密码进入。
+- 密码长度为 6-32 个字符，首尾不能包含空格。
+- 同一账号连续输错 5 次后锁定 24 小时；锁定期间管理员可在用户管理中解锁。
+- 登录成功后会把失败次数清零；被禁用或删除的账号，其现有会话立即失效。
+- 用户登录使用独立的 `user_session` Cookie，管理后台使用 `admin_session` Cookie；两者均为 `HttpOnly`、`SameSite=Strict`。
+- 所有网盘登录后接口都会校验会话是否存在、是否过期、对应用户是否仍为启用状态，并用会话解析出的当前账号执行操作。
+- 管理后台的「安全设置」可修改管理员用户名/密码、旧版全局认证码、速率限制。修改管理员密码后所有管理员会话失效，需要重新登录。
+- 推荐在部署时通过环境变量 `BASIC_USER`、`BASIC_PASS` 设置管理员初始凭据；未配置时，首次访问 `/admin.html` 登录会建立管理员会话，请登录后立即在「安全设置」中设置账号密码。
+- 旧版全局认证码仍可通过 `AUTH_CODE` 或「安全设置」配置，作为没有用户记录时的兼容回退；普通多用户登录请使用各自账号密码。
+
+### 系统设置
+
+后台「系统设置」中的站点标题、站点描述、默认上传通道、页面公告、上传大小限制会保存到数据库：
+
+- 刷新后台页面后，表单会重新读取并回写当前值。
+- 站点标题、描述、公告会应用到前台登录页和主页面；默认上传通道会作为前台上传选择器的初始值。
+- 上传大小限制（MB）会通过 `/api/channels` 返回给前台上传校验；留空或 0 表示不限制。
+- 设置使用合并保存，只更新表单提交的字段，不会清空其他页面配置和存储通道配置。
+
+### API Token 安全说明
+
+后台「API TOKEN」只允许管理员会话或带 `manage` 权限的管理员 Token 访问：
+
+- Token 权限包括 `upload`、`list`、`delete`、`manage`；`manage` 等同完整后台权限，请只签发给可信自动化程序。
+- 完整 Token 只在创建成功时显示一次；服务端只保存 SHA-256 哈希，之后不能再次查看，请立即保存。
+- Token 使用 `Authorization: Bearer <token>`（或直接传 token）调用接口；泄露后请在后台删除并重新创建。
+- Token 的权限按接口要求校验；普通用户会话不能签发、查看或删除 API Token。
+- WebDAV 会使用内部 Token，但不会展示在 Token 列表中；启用 WebDAV 时必须同时配置 WebDAV 用户名和密码。
+- 完整审计记录见 [SECURITY-AUDIT.md](SECURITY-AUDIT.md)。
 
 ## 📸 截图
 
@@ -203,16 +257,19 @@ FileStore is a **free self-hosted cloud storage** solution built on **Cloudflare
 | Feature | Description |
 |---------|-------------|
 | 📤 Multi-Channel Upload | Telegram / R2 / S3 / Discord / HuggingFace / WebDAV |
-| 👥 Multi-User System | Username login, independent storage quotas |
+| 👥 Multi-User System | Username + password login, independent storage quotas |
+| 🔑 Password & Lockout | Admin-set user passwords; 5 failed attempts lock the account for 24 hours |
 | 🏠 Group Sharing | Create/join groups, share files within groups |
 | 💬 Private Chat | Search users, add friends, real-time messaging |
-| 🔗 File Sharing | Passcode + expiration + view/download stats |
+| 🔗 File Sharing | Passcode + expiration + view/download stats + masked usernames on share pages |
 | 📁 Folder Management | Multi-level folders, drag & drop, batch operations |
 | 🎨 Dark/Light Theme | Auto-follow system or manual toggle |
 | 📱 Mobile Support | Full mobile responsiveness |
 | 🔍 Online Preview | Image/video/audio/text preview |
 | 📊 Activity Logs | 90-day operation history |
 | 🔐 Admin Panel | User management, channel config, system settings |
+| 🛡 API Tokens | Admin-created tokens with upload/list/delete/manage permissions, shown once |
+| ⚙ System Settings | Site title, description, default upload channel, announcement, upload size limit persist and render in the UI |
 
 ## 🚀 Deployment Guide
 
@@ -234,7 +291,13 @@ FileStore is a **free self-hosted cloud storage** solution built on **Cloudflare
      - **Build output directory:** `frontend-dist`
      - **Node.js version:** `18` or `20`
 
-3. **Configure Environment Variables** (in Pages project → Settings → Environment variables)
+3. **Configure Database and Bindings**
+   - Create a Cloudflare D1 database, execute the SQL files in `database/migrations/` in filename order, and bind it as `img_d1`.
+   - Optional: bind a KV namespace as `img_url` for the legacy KV storage mode.
+   - Add a service binding named `SELF` pointing to the same Pages service; share downloads rely on it.
+   - The latest migration `0011_add_user_password_security.sql` adds password salt and lockout fields; apply it when upgrading.
+
+4. **Configure Environment Variables** (in Pages project → Settings → Environment variables)
 
    At least one storage channel is required. Telegram is recommended:
 
@@ -245,13 +308,46 @@ FileStore is a **free self-hosted cloud storage** solution built on **Cloudflare
 
    Other channels: see [Storage Channel Configuration](STORAGE.md).
 
-4. **Redeploy** — After adding env vars, go to Deployments and click "Retry deployment"
+   Optional authentication variables:
+
+   | Variable | Description | Required |
+   | :--- | :--- | :---: |
+   | `BASIC_USER` | Initial admin username | Optional (recommended) |
+   | `BASIC_PASS` | Initial admin password; configure it in Admin → Security so it is stored as PBKDF2 | Optional (recommended) |
+   | `AUTH_CODE` | Legacy global user passcode fallback | Optional |
+   | `RESET_KEY` | Emergency auth reset key for `/api/auth/resetAuth?key=...`; rotate or remove after use | Optional |
+
+5. **Redeploy** — After adding environment variables, bindings, or migrations, go to Deployments and click "Retry deployment"
 
 ### First Login
 
 - Visit your Pages domain
-- Enter any username to enter (no password needed)
-- Admin panel: visit `/admin.html`, enter username to login (first login creates admin automatically)
+- Normal users sign in with the username and password created by an admin under Users.
+- Admin panel: visit `/admin.html` and sign in as an administrator.
+
+### Passwords and Account Security
+
+- Admins set or reset user passwords in the admin panel; the user login page no longer allows passwordless entry.
+- Passwords are 6-32 characters and cannot start or end with whitespace.
+- Five failed attempts lock the account for 24 hours; an admin can unlock it from the user list.
+- A successful login clears the failure counter. Disabled or deleted users lose access immediately.
+- User and admin sessions use separate `HttpOnly`, `SameSite=Strict` cookies (`user_session` and `admin_session`).
+- Every signed-in API reads the current account from a validated server-side session; expired, revoked, or stale session mappings are rejected.
+- Admin → Security changes the admin username/password, legacy global passcode, and rate limit. Changing the admin password revokes all admin sessions and requires signing in again.
+- Set `BASIC_USER` and `BASIC_PASS` during deployment when possible. If no admin username/password are configured, the first admin login establishes an admin session; set a password in Security immediately afterward.
+
+### System Settings
+
+Admin → System Settings stores the site title, site description, default upload channel, announcement, and upload size limit in the database. Values are reloaded into the form after refresh and applied to the user login/main pages and upload selector. Saves merge with existing settings instead of clearing other page or storage-channel configuration.
+
+### API Token Security
+
+- The API Token page requires an administrator session or a manage-scoped admin token.
+- Scopes are `upload`, `list`, `delete`, and `manage`; `manage` grants full admin capability, so issue it only to trusted automation.
+- The full token is shown once at creation. Only its SHA-256 hash is stored, so it cannot be revealed later.
+- Send it as `Authorization: Bearer <token>` (or as the raw token). Delete and recreate a leaked token.
+- WebDAV uses a hidden internal token and requires a configured WebDAV username and password.
+- Full audit notes: [SECURITY-AUDIT.md](SECURITY-AUDIT.md).
 
 ## 📸 Screenshot
 

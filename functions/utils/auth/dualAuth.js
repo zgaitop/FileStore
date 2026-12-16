@@ -12,12 +12,12 @@ import { authenticate, AUTH_SCOPE } from './authCore.js';
  * @param {Request} request - 请求对象
  * @returns {Promise<{authorized: boolean, authType: string|null}>}
  */
-export async function dualAuthCheck(env, url, request) {
+export async function dualAuthCheck(env, url, request, requiredPermission = null) {
     return await authenticate({
         env,
         request,
         url,
-        requiredPermission: null,
+        requiredPermission,
         authScope: AUTH_SCOPE.EITHER,
     });
 }

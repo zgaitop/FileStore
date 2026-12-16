@@ -323,6 +323,7 @@ export async function getUploadConfig(db, env) {
     settings.discord = discord
     settings.huggingface = huggingface
     settings.webdav = webdav
+    settings.maxSize = Number(settingsKV.maxSize) || 0
 
     return settings;
 }

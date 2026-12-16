@@ -7,7 +7,7 @@ import { validateSession } from './sessionManager.js';
 // 解析 user_session cookie
 export function readUserSessionToken(request) {
     const cookies = request.headers.get('Cookie') || '';
-    const match = cookies.match(/user_session=([^;]+)/);
+    const match = cookies.match(/(?:^|;\s*)user_session=([^;]+)/);
     return match ? match[1] : null;
 }
 
@@ -15,6 +15,11 @@ export function readUserSessionToken(request) {
 export async function readUserSession(env, request) {
     const token = readUserSessionToken(request);
     if (!token) return null;
+    // The login mapping is only the identity cache. The signed-in state itself
+    // must still exist and must not be expired or revoked.
+    const validation = await validateSession(env, request, 'user');
+    if (!validation.valid) return null;
+    if (!env.img_d1 || typeof env.img_d1.prepare !== 'function') return null;
     const row = await env.img_d1
         .prepare('SELECT value FROM other_data WHERE key = ?')
         .bind('manage@session@user_' + token)
@@ -57,9 +62,13 @@ export async function isAdminRequest(env, request) {
 }
 
 // 文件可见范围：admin=全部；普通用户=自己 + 所有加入的组 + 好友授权
-export async function resolveFileScope(env, request) {
+export async function resolveFileScope(env, request, authType = null) {
+    if (authType === 'admin') {
+        return { isAdmin: true, userId: '', groupId: '', groupIds: [], grantorIds: [] };
+    }
+
     const user = await getSessionUser(env, request);
-    if (!user) return { isAdmin: true, userId: '', groupId: '', groupIds: [], grantorIds: [] };
+    if (!user) return null;
 
     if (user.role === 'admin') {
         return { isAdmin: true, userId: user.id, groupId: user.groupId, groupIds: [], grantorIds: [] };

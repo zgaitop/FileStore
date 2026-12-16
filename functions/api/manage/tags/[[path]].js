@@ -3,6 +3,7 @@ import { addFileToIndex } from "../../../utils/indexManager.js";
 import { getDatabase } from "../../../utils/databaseAdapter.js";
 import { mergeTags, validateTag } from "../../../utils/tagHelpers.js";
 import { cleanPersistedMetadata } from "../../../utils/metadata/metadataSecurity.js";
+import { canAccessFile } from "../../../utils/auth/fileAccess.js";
 
 /**
  * Tag Management API for Single Files
@@ -39,7 +40,7 @@ export async function onRequest(context) {
     try {
         if (request.method === 'GET') {
             // Get tags for file
-            return await handleGetTags(db, fileId);
+            return await handleGetTags(context, db, fileId);
         } else if (request.method === 'POST') {
             // Update tags for file
             return await handleUpdateTags(context, db, fileId, url.hostname);
@@ -67,8 +68,18 @@ export async function onRequest(context) {
 /**
  * Handle GET request - Get tags for a file
  */
-async function handleGetTags(db, fileId) {
+async function handleGetTags(context, db, fileId) {
     try {
+        const access = await canAccessFile(context, fileId, { write: false });
+        if (!access.allowed) {
+            return new Response(JSON.stringify({
+                error: access.message,
+                fileId: fileId
+            }), {
+                status: access.status || 403,
+                headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
+            });
+        }
         const fileData = await db.getWithMetadata(fileId);
 
         if (!fileData || !fileData.metadata) {
@@ -109,6 +120,16 @@ async function handleUpdateTags(context, db, fileId, hostname) {
     const { request, waitUntil } = context;
 
     try {
+        const access = await canAccessFile(context, fileId, { write: true });
+        if (!access.allowed) {
+            return new Response(JSON.stringify({
+                error: access.message,
+                fileId: fileId
+            }), {
+                status: access.status || 403,
+                headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
+            });
+        }
         // Parse request body
         const body = await request.json();
         const { action = 'set', tags = [] } = body;

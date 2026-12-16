@@ -28,7 +28,7 @@ export async function onRequest(context) {
     if (request.method === 'POST') {
         const body = await request.json()
         const previousSettings = await getPageConfig(db, env)
-        const settings = processAnnouncementInfo(body, previousSettings)
+        const settings = mergePageSettings(body, previousSettings)
 
         // 写入数据库
         await db.put('manage@sysConfig@page', JSON.stringify(settings))
@@ -61,6 +61,14 @@ export async function getPageConfig(db, env) {
             label: '网站标题',
             label_en: 'Site Title',
             placeholder: 'Sanyue ImgHub',
+            category: '全局设置',
+            category_en: 'Global Settings',
+        },
+        {
+            id: 'siteDesc',
+            label: '网站描述',
+            label_en: 'Site Description',
+            placeholder: 'FileStore 网盘',
             category: '全局设置',
             category_en: 'Global Settings',
         },
@@ -347,6 +355,39 @@ export async function getPageConfig(db, env) {
     }
 
     return settings
+}
+
+/**
+ * 合并页面设置：支持新前端的 config 数组，也兼容旧版平铺字段；
+ * 未提交的配置项保留原值，避免只保存几个字段就清空其他页面设置。
+ */
+function mergePageSettings(body, previousSettings) {
+    const incoming = body && typeof body === 'object' ? body : {};
+    const merged = new Map();
+
+    for (const item of previousSettings.config || []) {
+        if (item && typeof item.id === 'string' && item.id) merged.set(item.id, item.value);
+    }
+    if (Array.isArray(incoming.config)) {
+        for (const item of incoming.config) {
+            if (item && typeof item.id === 'string' && item.id) merged.set(item.id, item.value);
+        }
+    }
+
+    const flatIds = [
+        'siteTitle', 'siteDesc', 'announcement', 'defaultLanguage',
+        'defaultUploadChannel', 'defaultChannelName', 'defaultUploadFolder',
+        'defaultUploadNameType', 'showDirectorySuggestions',
+    ];
+    for (const id of flatIds) {
+        if (Object.prototype.hasOwnProperty.call(incoming, id)) merged.set(id, incoming[id]);
+    }
+
+    const next = {
+        config: Array.from(merged.entries()).map(([id, value]) => ({ id, value })),
+    };
+    if (incoming.refreshAnnouncement === true) next.refreshAnnouncement = true;
+    return processAnnouncementInfo(next, previousSettings);
 }
 
 /**

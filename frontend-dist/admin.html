@@ -1479,79 +1479,116 @@ async function loadActivity(){
 }
 
 async function renderSecurityPage(area){
-  let secConfig={};
-  try{const r=await fetch('/api/manage/sysConfig/security');const d=await r.json();if(d.code===0&&d.data)secConfig=d.data;}catch(e){}
-  area.innerHTML=`<div class="section-title">\u5B89\u5168\u8BBE\u7F6E</div>
-  <div class="section-card"><div class="section-title" style="font-size:14px">\u7BA1\u7406\u5458\u5BC6\u7801</div>
-    <div class="form-group"><label>\u65B0\u5BC6\u7801</label><input class="input" id="newAdminPass" type="password" placeholder="\u8F93\u5165\u65B0\u5BC6\u7801"></div>
-    <div class="form-group"><label>\u786E\u8BA4\u65B0\u5BC6\u7801</label><input class="input" id="confirmAdminPass" type="password" placeholder="\u518D\u6B21\u8F93\u5165\u65B0\u5BC6\u7801"></div>
-    <button class="btn btn-accent btn-sm" id="saveAdminPass">\u4FDD\u5B58\u5BC6\u7801</button></div>
-  <div class="section-card"><div class="section-title" style="font-size:14px">\u7528\u6237\u8BA4\u8BC1</div>
-    <div class="form-group"><label>\u8BA4\u8BC1\u7801 (\u7528\u6237\u767B\u5F55\u5BC6\u7801)</label><input class="input" id="authCode" value="${escHtml(secConfig.authCode||'')}" placeholder="\u8BBE\u7F6E\u7528\u6237\u767B\u5F55\u8BA4\u8BC1\u7801"></div>
-    <button class="btn btn-accent btn-sm" id="saveAuthCode">\u4FDD\u5B58</button></div>
-  <div class="section-card"><div class="section-title" style="font-size:14px">\u901F\u7387\u9650\u5236</div>
-    <div class="form-group"><label>\u542F\u7528\u901F\u7387\u9650\u5236</label><div class="toggle-wrap"><div class="toggle ${secConfig.rateLimitEnabled?'on':''}" id="rateToggle"></div><span style="font-size:13px;color:var(--text3)">\u542F\u7528</span></div></div>
-    <div class="form-group"><label>\u6700\u5927\u5C1D\u8BD5\u6B21\u6570</label><input class="input" id="rateMax" type="number" value="${secConfig.rateLimitMax||5}" style="width:120px"></div>
-    <div class="form-group"><label>\u65F6\u95F4\u7A97\u53E3 (\u79D2)</label><input class="input" id="rateWindow" type="number" value="${secConfig.rateLimitWindow||60}" style="width:120px"></div>
-    <button class="btn btn-accent btn-sm" id="saveRateLimit">\u4FDD\u5B58</button></div>`;
+  let sec={};
+  try{const r=await fetch('/api/manage/sysConfig/security');if(r.ok)sec=(await r.json())||{};}catch(e){}
+  const auth=sec.auth||{};const adminAuth=auth.admin||{};const userAuth=auth.user||{};const rate=sec.rateLimit||{};
+  area.innerHTML=`<div class="section-title">安全设置</div>
+  <div class="section-card"><div class="section-title" style="font-size:14px">管理员账号</div>
+    <div class="form-group"><label>管理员用户名（可选）</label><input class="input" id="adminUsername" value="${escAttr(adminAuth.adminUsername||'')}" placeholder="留空时登录不校验用户名"></div>
+    <div class="form-group"><label>新密码${adminAuth._hasPassword?'（已设置，留空不修改）':''}</label><input class="input" id="newAdminPass" type="password" placeholder="输入新密码"></div>
+    <div class="form-group"><label>确认新密码</label><input class="input" id="confirmAdminPass" type="password" placeholder="再次输入新密码"></div>
+    <button class="btn btn-accent btn-sm" id="saveAdminPass">保存管理员设置</button>
+    <div class="form-hint">修改密码成功后会清除所有管理员会话，需要重新登录。</div></div>
+  <div class="section-card"><div class="section-title" style="font-size:14px">用户认证（兼容旧版全局认证码）</div>
+    <div class="form-group"><label>全局认证码${userAuth._hasPassword?'（已设置，留空不修改）':''}</label><input class="input" id="authCode" type="password" value="" placeholder="留空不修改旧版全局认证码"></div>
+    <button class="btn btn-accent btn-sm" id="saveAuthCode">保存</button>
+    <div class="form-hint">普通用户请使用用户管理里设置的各自密码；此项只作为旧版全局认证码回退。</div></div>
+  <div class="section-card"><div class="section-title" style="font-size:14px">速率限制</div>
+    <div class="form-group"><label>启用速率限制</label><div class="toggle-wrap"><div class="toggle ${rate.enabled?'on':''}" id="rateToggle"></div><span style="font-size:13px;color:var(--text3)">启用</span></div></div>
+    <div class="form-group"><label>最大尝试次数</label><input class="input" id="rateMax" type="number" min="1" value="${escAttr(rate.maxAttempts||5)}" style="width:120px"></div>
+    <div class="form-group"><label>时间窗口 (秒)</label><input class="input" id="rateWindow" type="number" min="1" value="${escAttr(rate.windowSeconds||60)}" style="width:120px"></div>
+    <button class="btn btn-accent btn-sm" id="saveRateLimit">保存</button></div>`;
+  async function postSecurity(body){const res=await fetch('/api/manage/sysConfig/security',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const data=await res.json().catch(()=>({}));if(!res.ok){showToast(data.error||data.message||'保存失败','error');return null;}return data;}
   document.getElementById('saveAdminPass').addEventListener('click',async()=>{
     const np=document.getElementById('newAdminPass').value;const cp=document.getElementById('confirmAdminPass').value;
-    if(!np){showToast('\u8BF7\u8F93\u5165\u5BC6\u7801','error');return;}
-    if(np!==cp){showToast('\u4E24\u6B21\u5BC6\u7801\u4E0D\u4E00\u81F4','error');return;}
-    try{await fetch('/api/manage/sysConfig/security',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({adminPassword:np})});showToast('\u5BC6\u7801\u66F4\u65B0\u6210\u529F','success');document.getElementById('newAdminPass').value='';document.getElementById('confirmAdminPass').value='';}catch(e){showToast('\u66F4\u65B0\u5931\u8D25','error');}
+    if(np!==cp){showToast('两次密码不一致','error');return;}
+    const admin={adminUsername:document.getElementById('adminUsername').value.trim()};
+    if(np)admin.adminPassword=np;
+    const data=await postSecurity({auth:{admin}});
+    if(!data)return;
+    showToast(data.adminPasswordChanged?'密码已更新，请重新登录':'管理员设置已保存','success');
+    document.getElementById('newAdminPass').value='';document.getElementById('confirmAdminPass').value='';
+    if(data.adminPasswordChanged)setTimeout(()=>location.reload(),1200);
   });
   document.getElementById('saveAuthCode').addEventListener('click',async()=>{
-    try{await fetch('/api/manage/sysConfig/security',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({authCode:document.getElementById('authCode').value})});showToast('\u4FDD\u5B58\u6210\u529F','success');}catch(e){showToast('\u4FDD\u5B58\u5931\u8D25','error');}
+    const value=document.getElementById('authCode').value;
+    const data=await postSecurity({auth:{user:{authCode:value}}});
+    if(!data)return;
+    showToast(data.userPasswordChanged?'认证码已更新，所有用户会话已清除':'保存成功','success');
+    document.getElementById('authCode').value='';
   });
   const rateToggle=document.getElementById('rateToggle');
   rateToggle.addEventListener('click',()=>{rateToggle.classList.toggle('on')});
   document.getElementById('saveRateLimit').addEventListener('click',async()=>{
-    try{await fetch('/api/manage/sysConfig/security',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({rateLimitEnabled:rateToggle.classList.contains('on'),rateLimitMax:parseInt(document.getElementById('rateMax').value)||5,rateLimitWindow:parseInt(document.getElementById('rateWindow').value)||60})});showToast('\u4FDD\u5B58\u6210\u529F','success');}catch(e){showToast('\u4FDD\u5B58\u5931\u8D25','error');}
+    const data=await postSecurity({rateLimit:{enabled:rateToggle.classList.contains('on'),maxAttempts:parseInt(document.getElementById('rateMax').value)||5,windowSeconds:parseInt(document.getElementById('rateWindow').value)||60}});
+    if(data)showToast('保存成功','success');
   });
 }
 
 async function renderSettingsPage(area){
   let pageConfig={};let uploadConfig={};
-  try{const r1=await fetch('/api/manage/sysConfig/page');const d1=await r1.json();if(d1.code===0&&d1.data)pageConfig=d1.data;}catch(e){}
-  try{const r2=await fetch('/api/manage/sysConfig/upload');const d2=await r2.json();if(d2.code===0&&d2.data)uploadConfig=d2.data;}catch(e){}
-  area.innerHTML=`<div class="section-title">\u7CFB\u7EDF\u8BBE\u7F6E</div>
+  try{const r1=await fetch('/api/manage/sysConfig/page');if(r1.ok)pageConfig=(await r1.json())||{};}catch(e){}
+  try{const r2=await fetch('/api/manage/sysConfig/upload');if(r2.ok)uploadConfig=(await r2.json())||{};}catch(e){}
+  const pageValue=function(id){const list=Array.isArray(pageConfig.config)?pageConfig.config:[];const item=list.find(function(x){return x&&x.id===id});if(!item)return '';return item.value!==undefined&&item.value!==null?item.value:(item.default!==undefined?item.default:'');};
+  const defaultType=String(pageValue('defaultUploadChannel')||'');
+  const defaultName=String(pageValue('defaultChannelName')||'');
+  const selectedChannel=defaultType?(defaultType+(defaultName?'|'+defaultName:'')):'auto';
+  area.innerHTML=`<div class="section-title">系统设置</div>
   <div class="section-card">
-    <div class="form-group"><label>\u7AD9\u70B9\u6807\u9898</label><input class="input" id="siteTitle" value="${escHtml(pageConfig.siteTitle||'')}"></div>
-    <div class="form-group"><label>\u7AD9\u70B9\u63CF\u8FF0</label><input class="input" id="siteDesc" value="${escHtml(pageConfig.siteDesc||'')}"></div>
-    <div class="form-group"><label>\u9ED8\u8BA4\u4E0A\u4F20\u901A\u9053</label><select class="select" id="defaultChannel" style="width:200px"><option value="auto" ${(!uploadConfig.defaultChannel||uploadConfig.defaultChannel==='auto')?'selected':''}>\u81EA\u52A8</option></select></div>
-    <div class="form-group"><label>\u9875\u9762\u516C\u544A</label><textarea class="input" id="announcement" placeholder="\u8BBE\u7F6E\u9875\u9762\u516C\u544A...">${escHtml(pageConfig.announcement||'')}</textarea></div>
-    <div class="form-group"><label>\u4E0A\u4F20\u9650\u5236\u5927\u5C0F (MB)\uFF0C\u7559\u7A7A\u8868\u793A\u4E0D\u9650\u5236</label><input class="input" id="uploadLimit" type="number" value="${uploadConfig.maxSize||''}" placeholder="\u4E0D\u9650\u5236" style="width:150px"></div>
-    <button class="btn btn-accent" id="saveSettings">\u4FDD\u5B58\u8BBE\u7F6E</button>
+    <div class="form-group"><label>站点标题</label><input class="input" id="siteTitle" value="${escAttr(pageValue('siteTitle')||'')}"></div>
+    <div class="form-group"><label>站点描述</label><input class="input" id="siteDesc" value="${escAttr(pageValue('siteDesc')||'')}"></div>
+    <div class="form-group"><label>默认上传通道</label><select class="select" id="defaultChannel" style="width:260px"><option value="auto">自动</option></select></div>
+    <div class="form-group"><label>页面公告</label><textarea class="input" id="announcement" placeholder="设置页面公告...">${escHtml(pageValue('announcement')||'')}</textarea></div>
+    <div class="form-group"><label>上传限制大小 (MB)，留空表示不限制</label><input class="input" id="uploadLimit" type="number" min="0" value="${escAttr(uploadConfig.maxSize||'')}" placeholder="不限制" style="width:150px"></div>
+    <button class="btn btn-accent" id="saveSettings">保存设置</button>
   </div>`;
-  populateDefaultChannelSelect();
+  await populateDefaultChannelSelect(selectedChannel);
   document.getElementById('saveSettings').addEventListener('click',async()=>{
     try{
-      // ⚠️ 上传配置必须"先读全量、改字段、再整份写回"。
-      //    直接 POST 一个只有两个字段的对象会把所有存储通道配置（凭据名称/启用状态/配额）全部清空。
+      const channelValue=document.getElementById('defaultChannel').value;
+      let chType='';let chName='';
+      if(channelValue!=='auto'){
+        const parts=String(channelValue).split('|');
+        chType=parts[0]||'';
+        chName=parts.slice(1).join('|');
+      }
+      const pageBody={config:[
+        {id:'siteTitle',value:document.getElementById('siteTitle').value.trim()},
+        {id:'siteDesc',value:document.getElementById('siteDesc').value.trim()},
+        {id:'announcement',value:document.getElementById('announcement').value},
+        {id:'defaultUploadChannel',value:chType},
+        {id:'defaultChannelName',value:chName}
+      ]};
       let mergedUploadConfig={};
-      try{mergedUploadConfig=(await (await fetch('/api/manage/sysConfig/upload')).json())||{}}catch(e){mergedUploadConfig={}}
-      mergedUploadConfig.defaultChannel=document.getElementById('defaultChannel').value;
-      mergedUploadConfig.maxSize=parseInt(document.getElementById('uploadLimit').value)||0;
-      await Promise.all([
-        fetch('/api/manage/sysConfig/page',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({siteTitle:document.getElementById('siteTitle').value,siteDesc:document.getElementById('siteDesc').value,announcement:document.getElementById('announcement').value})}),
+      try{const r=await fetch('/api/manage/sysConfig/upload');if(r.ok)mergedUploadConfig=(await r.json())||{};}catch(e){mergedUploadConfig={}}
+      mergedUploadConfig.maxSize=Math.max(0,parseInt(document.getElementById('uploadLimit').value,10)||0);
+      const [pageRes,uploadRes]=await Promise.all([
+        fetch('/api/manage/sysConfig/page',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(pageBody)}),
         fetch('/api/manage/sysConfig/upload',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(mergedUploadConfig)})
       ]);
-      showToast('\u4FDD\u5B58\u6210\u529F','success');
-    }catch(e){showToast('\u4FDD\u5B58\u5931\u8D25','error');}
+      if(!pageRes.ok||!uploadRes.ok){
+        let detail='';
+        try{const bad=!(pageRes.ok)?pageRes:uploadRes;const d=await bad.json();detail=d.error||d.message||'';}catch(e){}
+        showToast('保存失败'+(detail?'：'+detail:''),'error');
+        return;
+      }
+      showToast('保存成功','success');
+      await renderSettingsPage(area);
+    }catch(e){showToast('保存失败','error');}
   });
 }
 
 /* 默认上传通道下拉：选项来自实际配置的通道（不再写死 R2 / Telegram） */
-async function populateDefaultChannelSelect(){
+async function populateDefaultChannelSelect(preferred){
   const sel=document.getElementById('defaultChannel');if(!sel)return;
   if(!(state.channels&&state.channels.length)){
     try{const r=await fetch('/api/channels');const d=await r.json();if(d.code===0&&d.data)state.channels=Array.isArray(d.data)?d.data:[]}catch(e){}
   }
-  const cur=sel.value;
+  const cur=(preferred===undefined||preferred===null)?sel.value:String(preferred);
   sel.innerHTML='<option value="auto">自动（按配置顺序挑）</option>'
     +(state.channels||[]).filter(function(c){return c.connectable!==false}).map(function(c){
       return '<option value="'+escAttr(channelParamValue(c))+'">'+escHtml(c.displayName||channelLabelOf(c.key))+'</option>'}).join('');
-  if(cur&&[].some.call(sel.options,function(o){return o.value===cur}))sel.value=cur;
+  if(cur&&cur!=='auto'&&[].some.call(sel.options,function(o){return o.value===cur}))sel.value=cur;else sel.value='auto';
 }
 
 async function renderTokensPage(area){
@@ -1567,27 +1604,12 @@ async function renderTokensPage(area){
     const date=t.createdAt?new Date(t.createdAt).toLocaleDateString('zh-CN'):'--';
     const exp=t.expiresAt?new Date(t.expiresAt).toLocaleDateString('zh-CN'):'永久';
     const perms=(Array.isArray(t.permissions)?t.permissions:(t.permissions?String(t.permissions).split(','):[])).map(p=>permLabel[p]||p).join(',')||'--';
-    return '<tr><td style="font-weight:500">'+escHtml(t.name||t.id)+'</td><td><span class="token-mask">'+escHtml(t.token||t.id)+'</span></td><td style="font-size:12px;color:var(--text3)">'+escHtml(perms)+'</td><td class="file-date">'+date+'</td><td class="file-date">'+exp+'</td><td><div class="file-actions" style="opacity:1"><button class="file-action" data-act="copyToken" data-tid="'+escHtml(t.id)+'" title="复制完整 Token">'+COPY_SVG+'</button><button class="file-action del" data-act="deleteToken" data-tid="'+escHtml(t.id)+'" title="删除">'+TRASH_SVG+'</button></div></td></tr>';
+    return '<tr><td style="font-weight:500">'+escHtml(t.name||t.id)+'</td><td><span class="token-mask">'+escHtml(t.token||t.id)+'</span></td><td style="font-size:12px;color:var(--text3)">'+escHtml(perms)+'</td><td class="file-date">'+date+'</td><td class="file-date">'+exp+'</td><td><div class="file-actions" style="opacity:1"><button class="file-action del" data-act="deleteToken" data-tid="'+escHtml(t.id)+'" title="删除">'+TRASH_SVG+'</button></div></td></tr>';
   }).join('');
   area.innerHTML=`<div class="section-title" style="justify-content:space-between;flex-wrap:wrap;gap:8px">API Token 管理<button class="btn btn-accent btn-sm" id="createTokenBtn">${PLUS_SVG} 创建新 Token</button></div>
   ${tokens.length>0?'<table class="file-table" id="tokenTable"><thead><tr><th>名称</th><th>Token</th><th>权限</th><th>创建日期</th><th>过期日期</th><th>操作</th></tr></thead><tbody>'+rows+'</tbody></table>':'<div class="empty-state"><p>没有 API Token</p></div>'}
   ${tokenGuideHTML()}`;
   document.getElementById('createTokenBtn').addEventListener('click',showCreateTokenModal);
-  area.querySelectorAll('[data-act="copyToken"]').forEach(btn=>{
-    btn.addEventListener('click',async()=>{
-      const tid=btn.dataset.tid;
-      try{
-        const r=await fetch('/api/manage/apiTokens?reveal='+encodeURIComponent(tid));
-        const d=await r.json();
-        const list=(d&&d.data&&d.data.tokens)||d.tokens||[];
-        const t=list.find(x=>x.id===tid);
-        if(!t||!t.token||t.token.indexOf('...')>=0){showToast('无法取得完整 Token','error');return}
-        await navigator.clipboard.writeText(t.token);
-        showToast('已复制完整 Token 到剪贴板','success');
-        showTokenOnceModal(t.name||t.id,t.token);
-      }catch(e){showToast('复制失败','error');}
-    });
-  });
   area.querySelectorAll('[data-act="deleteToken"]').forEach(btn=>{
     btn.addEventListener('click',async()=>{
       const tid=btn.dataset.tid;
@@ -1607,7 +1629,7 @@ async function renderTokensPage(area){
 // 新建 Token 后必须把完整值展示一次（后端只在创建时返回完整 token）
 function showTokenOnceModal(name,token){
   showModal(`<div class="modal-title">Token 已生成</div><div class="modal-body">
-    <div style="font-size:13px;color:var(--text3);margin-bottom:8px">「${escHtml(name)}」的完整 Token 只会在创建或显式查看时显示，请立即保存：</div>
+    <div style="font-size:13px;color:var(--text3);margin-bottom:8px">「${escHtml(name)}」的完整 Token 只在创建时显示一次，请立即保存：</div>
     <div style="display:flex;gap:8px;align-items:center;background:var(--surface-lo);border-radius:10px;padding:10px">
       <code id="tokOnceVal" style="flex:1;font-family:monospace;font-size:12px;word-break:break-all">${escHtml(token)}</code>
     </div>
@@ -1644,8 +1666,9 @@ function tokenGuideHTML(){
   +'<ul style="font-size:12.5px;color:var(--text3);line-height:1.9;margin:12px 0 0;padding-left:18px">'
   +'<li>鉴权优先级：<strong>任何接口</strong>都先验 Token。Token 一旦校验通过，系统内部身份就<strong>等同于管理员</strong>，权限数组只决定「该接口要求的权限项有没有勾」。</li>'
   +'<li>所以 <strong>manage 拥有完整后台权限</strong>（可改系统设置、增删用户、甚至再签发新 Token），签发请谨慎。</li>'
-  +'<li>Token <strong>不适用</strong>于只认用户会话的业务接口：我的好友 / 网盘授权 / 私聊 / 存储分配 / 操作日志 / 分享记录 ——这些必须用网盘页登录后的会话。</li>'
-  +'<li>Token 走 HTTPS 明文传输，请勿放进前端代码或公开仓库；泄露后立刻在本页删除重建。</li>'
+  +'<li>Token <strong>不适用</strong>于只认用户会话的业务接口：我的好友 / 网盘授权 / 私聊 / 操作日志 / 分享记录 ——这些必须用网盘页登录后的会话。</li>'
+  +'<li>Token 只保存 SHA-256 哈希，创建后不能再次查看完整值；泄露后立刻在本页删除重建。</li>'
+  +'<li>Token 走 HTTPS 明文传输，请勿放进前端代码或公开仓库；只把 Token 保存在可信的自动化环境中。</li>'
   +'<li>勾选「读取列表」= 勾选 list（历史上还有 <code>read</code> 项，从未被任何接口使用，现已作为 list 的同义词兼容）。</li>'
   +'</ul></div>';
 }

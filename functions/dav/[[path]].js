@@ -89,7 +89,12 @@ async function checkAuth(request, env) {
 
     const davUser = othersConfig.webDAV.username;
     const davPass = othersConfig.webDAV.password;
-    if (!davUser || !davPass) return null; // No auth required
+    if (!davUser || !davPass) {
+        return new Response('WebDAV username/password is not configured', {
+            status: 403,
+            headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+        });
+    }
 
     const authHeader = request.headers.get('Authorization');
     if (!authHeader) {

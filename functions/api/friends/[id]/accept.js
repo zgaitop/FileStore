@@ -1,17 +1,12 @@
+import { getSessionUser } from '../../../utils/auth/currentUser.js';
+
 export async function onRequest(context) {
     const { request, env, params } = context;
     const db = env.img_d1;
 
-    const cookies = request.headers.get('Cookie') || '';
-    const sessionMatch = cookies.match(/user_session=([^;]+)/);
-    let currentUserId = null;
-    if (sessionMatch) {
-        try {
-            const sessionData = await db.prepare('SELECT value FROM other_data WHERE key = ?').bind('manage@session@user_' + sessionMatch[1]).first();
-            if (sessionData) { const p = JSON.parse(sessionData.value); currentUserId = p.userId; }
-        } catch (e) {}
-    }
-    if (!currentUserId) return new Response(JSON.stringify({ code: -1, message: '未登录' }), { status: 401, headers: { 'content-type': 'application/json' } });
+    const me = await getSessionUser(env, request);
+    if (!me) return new Response(JSON.stringify({ code: -1, message: '未登录' }), { status: 401, headers: { 'content-type': 'application/json' } });
+    const currentUserId = me.id;
 
     const friendshipId = params.id;
     if (request.method === 'POST') {

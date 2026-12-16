@@ -2,6 +2,7 @@ import { addFileToIndex } from '../../../utils/indexManager.js';
 import { getDatabase } from '../../../utils/databaseAdapter.js';
 import { buildFileMetadataForManagement } from '../../../utils/metadata/metadataView.js';
 import { cleanPersistedMetadata } from '../../../utils/metadata/metadataSecurity.js';
+import { canAccessFile } from '../../../utils/auth/fileAccess.js';
 
 // CORS 跨域响应头
 const corsHeaders = {
@@ -43,6 +44,17 @@ export async function onRequest(context) {
                 message: 'File ID is required.',
             }), {
                 status: 400,
+                headers: { 'Content-Type': 'application/json', ...corsHeaders },
+            });
+        }
+
+        const access = await canAccessFile(context, fileId, { write: true });
+        if (!access.allowed) {
+            return new Response(JSON.stringify({
+                success: false,
+                message: access.message,
+            }), {
+                status: access.status || 403,
                 headers: { 'Content-Type': 'application/json', ...corsHeaders },
             });
         }

@@ -31,11 +31,7 @@ const UNAUTHORIZED = { authorized: false, authType: null };
  * @returns {Promise<{authorized: boolean, authType: string|null}|null>}
  *          认证通过返回结果，未通过返回 null（交给调用方继续）
  */
-async function checkAdmin({ env, request, adminConfigured }) {
-    if (!adminConfigured) {
-        return AUTHORIZED('admin'); // 未配置管理员认证，视为管理员身份放行
-    }
-
+async function checkAdmin({ env, request }) {
     const session = await validateSession(env, request, 'admin');
     if (session.valid) {
         return AUTHORIZED('admin');
@@ -64,12 +60,9 @@ async function checkUser({ env, request, url, authCodeConfigured, userAuthCode }
         return AUTHORIZED('user');
     }
 
-    // authCode
-    if (!authCodeConfigured) {
-        return AUTHORIZED('user'); // 未配置用户认证，视为用户身份放行
-    }
-
-    if (url) {
+    // Optional legacy global authCode. A missing global code no longer grants
+    // anonymous access; every signed-in operation needs a real session/token.
+    if (authCodeConfigured && url) {
         const authCode = extractAuthCode(url, request);
         if (authCode && await verifyPassword(authCode, userAuthCode)) {
             return AUTHORIZED('user');
@@ -99,11 +92,8 @@ export async function authenticate({
 }) {
     // 读取安全配置
     const securityConfig = await fetchSecurityConfig(env);
-    const adminUsername = securityConfig.auth.admin.adminUsername;
-    const adminPassword = securityConfig.auth.admin.adminPassword;
     const userAuthCode = securityConfig.auth.user.authCode;
 
-    const adminConfigured = !!(adminUsername && adminUsername.trim()) || !!(adminPassword && adminPassword.trim());
     const authCodeConfigured = !!(userAuthCode && userAuthCode.trim());
 
     // --- API Token 验证（公共层，所有 scope 通用） ---
@@ -114,7 +104,7 @@ export async function authenticate({
     }
 
     // --- 会话/凭据验证 ---
-    const adminCtx = { env, request, adminConfigured };
+    const adminCtx = { env, request };
     const userCtx = { env, request, url, authCodeConfigured, userAuthCode };
 
     if (authScope === AUTH_SCOPE.ADMIN) {

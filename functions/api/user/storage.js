@@ -6,10 +6,21 @@
 import { readIndex } from '../../utils/indexManager.js';
 import { buildQuota } from '../manage/quota.js';
 import { getAllUserChannelQuotas, setUserChannelQuotas, storageModeOf } from '../../utils/userChannelQuota.js';
+import { authenticate, AUTH_SCOPE } from '../../utils/auth/authCore.js';
 
 export async function onRequest(context) {
     const { request, env } = context;
     const db = env.img_d1;
+
+    const adminAuth = await authenticate({
+        env,
+        request,
+        requiredPermission: 'manage',
+        authScope: AUTH_SCOPE.ADMIN,
+    });
+    if (!adminAuth.authorized) {
+        return json({ code: -1, message: '需要管理员登录' }, 401);
+    }
 
     if (request.method === 'GET') {
         const url = new URL(request.url);

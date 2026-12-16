@@ -19,7 +19,7 @@ export async function onRequest(context) {
     }
 
     const url = new URL(request.url);
-    const { authorized } = await dualAuthCheck(env, url, request);
+    const { authorized } = await dualAuthCheck(env, url, request, 'list');
     if (!authorized) {
         return new Response(JSON.stringify({ code: -1, error: 'Unauthorized' }), {
             status: 401,

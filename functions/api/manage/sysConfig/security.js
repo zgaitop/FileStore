@@ -31,6 +31,8 @@ export async function onRequest(context) {
             maskedSettings.auth.admin._hasPassword = true;
             maskedSettings.auth.admin.adminPassword = ''; // 不向前端暴露密码/哈希
         }
+        // Token 只通过 API Token 管理接口返回不可逆提示；安全设置页不应带出哈希或旧明文。
+        delete maskedSettings.apiTokens;
 
         return new Response(JSON.stringify(maskedSettings), {
             headers: {

@@ -1,17 +1,12 @@
+import { getSessionUser } from '../../utils/auth/currentUser.js';
+
 export async function onRequest(context) {
     const { request, env } = context;
     const db = env.img_d1;
 
-    const cookies = request.headers.get('Cookie') || '';
-    const sessionMatch = cookies.match(/user_session=([^;]+)/);
-    if (!sessionMatch) return new Response(JSON.stringify({ code: -1, message: '未登录' }), { status: 401, headers: { 'content-type': 'application/json' } });
-
-    let userId = null;
-    try {
-        const sessionData = await db.prepare('SELECT value FROM other_data WHERE key = ?').bind('manage@session@user_' + sessionMatch[1]).first();
-        if (sessionData) { const parsed = JSON.parse(sessionData.value); userId = parsed.userId; }
-    } catch (e) {}
-    if (!userId) return new Response(JSON.stringify({ code: -1, message: '会话无效' }), { status: 401, headers: { 'content-type': 'application/json' } });
+    const me = await getSessionUser(env, request);
+    if (!me) return new Response(JSON.stringify({ code: -1, message: '未登录' }), { status: 401, headers: { 'content-type': 'application/json' } });
+    const userId = me.id;
 
     if (request.method === 'GET') {
         try {

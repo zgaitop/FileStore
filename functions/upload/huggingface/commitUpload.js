@@ -9,6 +9,7 @@ import { fetchPageConfig, fetchUploadConfig } from '../../utils/sysConfig.js';
 import { getDatabase } from '../../utils/databaseAdapter.js';
 import { moderateContent, endUpload, getUploadIp, getIPAddress, sanitizeUploadFolder, createResponse } from '../uploadTools.js';
 import { userAuthCheck, UnauthorizedResponse } from '../../utils/auth/userAuth.js';
+import { getSessionUser } from '../../utils/auth/currentUser.js';
 
 export async function onRequestPost(context) {
     const { request, env, waitUntil } = context;
@@ -20,6 +21,7 @@ export async function onRequestPost(context) {
         if (!await userAuthCheck(env, url, request, requiredPermission)) {
             return UnauthorizedResponse('Unauthorized');
         }
+        context.uploader = await getSessionUser(env, request);
 
         const body = await request.json();
         const { fullId, filePath, sha256, fileSize, fileName, fileType, channelName } = body;
@@ -112,7 +114,7 @@ export async function onRequestPost(context) {
             Tags: [],
             OwnerId: context.uploader ? context.uploader.id : '',
             OwnerName: context.uploader ? (context.uploader.displayName || context.uploader.username) : '',
-            GroupId: context.uploader ? (context.uploader.groupId || '') : ''
+            GroupId: context.uploadGroupId || (context.uploader ? (context.uploader.groupId || '') : '')
         };
 
         // 图像审查（公开仓库）
