@@ -4,6 +4,7 @@
  * 有提取码且未通过校验时，不返回任何文件信息
  */
 import { getDatabase } from '../../utils/databaseAdapter.js';
+import { maskUsername } from '../../utils/maskUsername.js';
 
 export async function onRequest(context) {
     const { request, env, params } = context;
@@ -38,7 +39,7 @@ export async function onRequest(context) {
         name: meta.FileName || share.file_id.split('/').pop(),
         size: meta.FileSizeBytes || 0,
         type: meta.FileType || '',
-        owner: meta.OwnerName || '',
+        owner: maskUsername(meta.OwnerName || ''),
         uploadTime: meta.TimeStamp || 0,
         createdAt: share.created_at,
         expiresAt: share.expires_at || null,

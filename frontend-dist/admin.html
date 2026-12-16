@@ -937,6 +937,7 @@ async function renderUsersPage(area){
   document.getElementById('addUserBtn').addEventListener('click',showAddUserModal);
 }
 
+function unlockBtnHTML(u){if(!u.locked)return '';const dis=u.canManage===false;return '<button class="file-action '+(dis?'disabled':'')+'" '+(dis?'disabled':'')+' data-act="unlock" data-uid="'+escHtml(u.id)+'" title="'+escHtml(dis?u.manageReason||'不可管理':'解除登录锁定')+'"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg></button>';}
 async function loadUsers(){
   try{
     const r=await fetch('/api/manage/users');
@@ -947,9 +948,11 @@ async function loadUsers(){
     let html='<table class="file-table"><thead><tr><th>用户</th><th>显示名</th><th>角色</th><th>所属组</th><th>独立配额</th><th>备注</th><th>状态</th><th style="width:120px">操作</th></tr></thead><tbody>';
     for(const u of d.data){
       const roleB=u.role==='admin'?'<span class="badge" style="background:rgba(139,92,246,.15);color:var(--purple)">管理员</span>':'<span class="badge" style="background:rgba(52,199,89,.15);color:var(--green)">用户</span>';
-      const stB=u.status==='active'?'<span class="badge" style="background:rgba(52,199,89,.15);color:var(--green)">正常</span>':'<span class="badge" style="background:rgba(238,90,111,.15);color:var(--red)">禁用</span>';
+      let stB=u.status==='active'?'<span class="badge" style="background:rgba(52,199,89,.15);color:var(--green)">正常</span>':'<span class="badge" style="background:rgba(238,90,111,.15);color:var(--red)">禁用</span>';
+      if(u.locked)stB+='<span class="badge" style="background:rgba(245,158,11,.15);color:#F59E0B;margin-left:4px" title="'+escHtml(u.lockedUntil||'')+'">锁定中</span>';
+      if(u.hasPassword===false)stB+='<span class="badge" style="background:rgba(238,90,111,.15);color:var(--red);margin-left:4px">未设密码</span>';
       const q=u.quotaBytes>0?formatSizeB(u.quotaBytes)+'（'+escHtml(u.storageChannel||'全部通道')+'）':'<span style="color:var(--text3)">共享全部</span>';
-      html+=`<tr><td><div class="file-name"><div style="width:32px;height:32px;border-radius:50%;overflow:hidden;background:var(--surface);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;flex-shrink:0">${avatarHTML(u,18)}</div><strong>${escHtml(u.username)}</strong></div></td><td>${escHtml(u.displayName||'--')}</td><td>${roleB}</td><td style="font-size:12px">${escHtml(u.groupName||'无组')}</td><td style="font-size:12px">${q}</td><td style="font-size:12px;color:var(--text3)">${escHtml(u.note||'--')}</td><td>${stB}</td><td><div class="file-actions" style="opacity:1"><button class="file-action ${u.canManage===false?'disabled':''}" ${u.canManage===false?'disabled':''} data-act="edit" data-uid="${escHtml(u.id)}" title="${u.canManage===false?escHtml(u.manageReason||'不可管理'):'编辑'}">${EDIT_SVG}</button><button class="file-action ${u.canManage===false?'disabled':''}" ${u.canManage===false?'disabled':''} data-act="toggle" data-uid="${escHtml(u.id)}" data-st="${u.status}" title="${u.canManage===false?escHtml(u.manageReason||'不可管理'):(u.status==='active'?'禁用':'启用')}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="5" width="22" height="14" rx="7"/><circle cx="${u.status==='active'?'16':'8'}" cy="12" r="3"/></svg></button><button class="file-action del ${u.canManage===false?'disabled':''}" ${u.canManage===false?'disabled':''} data-act="del" data-uid="${escHtml(u.id)}" data-un="${escHtml(u.username)}" title="${u.canManage===false?escHtml(u.manageReason||'不可管理'):'删除'}">${TRASH_SVG}</button></div></td></tr>`;
+      html+=`<tr><td><div class="file-name"><div style="width:32px;height:32px;border-radius:50%;overflow:hidden;background:var(--surface);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;flex-shrink:0">${avatarHTML(u,18)}</div><strong>${escHtml(u.username)}</strong></div></td><td>${escHtml(u.displayName||'--')}</td><td>${roleB}</td><td style="font-size:12px">${escHtml(u.groupName||'无组')}</td><td style="font-size:12px">${q}</td><td style="font-size:12px;color:var(--text3)">${escHtml(u.note||'--')}</td><td>${stB}</td><td><div class="file-actions" style="opacity:1"><button class="file-action ${u.canManage===false?'disabled':''}" ${u.canManage===false?'disabled':''} data-act="edit" data-uid="${escHtml(u.id)}" title="${u.canManage===false?escHtml(u.manageReason||'不可管理'):'编辑'}">${EDIT_SVG}</button>${unlockBtnHTML(u)}<button class="file-action ${u.canManage===false?'disabled':''}" ${u.canManage===false?'disabled':''} data-act="toggle" data-uid="${escHtml(u.id)}" data-st="${u.status}" title="${u.canManage===false?escHtml(u.manageReason||'不可管理'):(u.status==='active'?'禁用':'启用')}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="5" width="22" height="14" rx="7"/><circle cx="${u.status==='active'?'16':'8'}" cy="12" r="3"/></svg></button><button class="file-action del ${u.canManage===false?'disabled':''}" ${u.canManage===false?'disabled':''} data-act="del" data-uid="${escHtml(u.id)}" data-un="${escHtml(u.username)}" title="${u.canManage===false?escHtml(u.manageReason||'不可管理'):'删除'}">${TRASH_SVG}</button></div></td></tr>`;
     }
     html+='</tbody></table>';
     list.innerHTML=html;
@@ -957,6 +960,7 @@ async function loadUsers(){
       b.addEventListener('click',()=>{
         const a=b.dataset.act;if(a==='edit')showEditUserModal(b.dataset.uid);
         else if(a==='toggle')toggleUserStatus(b.dataset.uid,b.dataset.st);
+        else if(a==='unlock')unlockUser(b.dataset.uid);
         else if(a==='del')deleteUser(b.dataset.uid,b.dataset.un);
       });
     });
@@ -1206,10 +1210,11 @@ function cqSetup(boxId,segId,revealId,hintId,quotas){
   }).catch(function(){if(box)box.innerHTML='<div class="cq-empty">通道加载失败</div>';});
 }
 
+const USER_PWD_RE = /^\S[\s\S]{4,30}\S$/;
 function showAddUserModal(){
   showModal('<div class="modal-title">新增用户</div><div class="modal-body">'
-    +'<div class="form-group"><label>用户名</label><input class="input" id="nu_user" placeholder="2-32个字符"><div class="form-hint">普通用户凭用户名直接登录，请起一个不易被猜到的名字。</div></div>'
-    +'<div class="form-group" id="nu_pass_group" style="display:none"><label>密码（管理员必填）</label><input class="input" id="nu_pass" type="password"></div>'
+    +'<div class="form-group"><label>用户名</label><input class="input" id="nu_user" placeholder="2-32个字符"><div class="form-hint">用户使用用户名和密码登录，请起一个不易被猜到的名字。</div></div>'
+    +'<div class="form-group" id="nu_pass_group"><label>密码（必填，6-32位，首尾不能有空格）</label><input class="input" id="nu_pass" type="password" autocomplete="new-password"></div>'
     +'<div class="form-group"><label>显示名称</label><input class="input" id="nu_name" placeholder="可选"></div>'
     +'<div class="form-group"><label>角色</label><select class="select" id="nu_role"><option value="user">用户</option><option value="admin">管理员</option></select></div>'
     +'<div class="form-group"><label>所属组</label><select class="select" id="nu_group"><option value="">（不选择则不加入任何组）</option></select><div class="form-hint">同组用户共用一个网盘，互相可见操作记录；不加入组则只可见自己的文件</div></div>'
@@ -1224,8 +1229,6 @@ function showAddUserModal(){
   document.getElementById('nu_avatar_input').addEventListener('change',function(e){const file=e.target.files[0];if(file)openAvatarCropper(file,function(url){avatarUrl=url;document.getElementById('nu_avatar_preview').innerHTML='<img src="'+escHtml(url)+'" style="width:100%;height:100%;object-fit:cover">';showToast('头像已就绪','success');});});
 
   const roleSel=document.getElementById('nu_role');
-  const passGroup=document.getElementById('nu_pass_group');
-  roleSel.addEventListener('change',function(){passGroup.style.display=roleSel.value==='admin'?'':'none';});
 
   fetch('/api/manage/groups').then(function(r){return r.json();}).then(function(d){if(d.code===0&&d.data){const sel=document.getElementById('nu_group');d.data.forEach(function(g){sel.innerHTML+='<option value="'+escHtml(g.id)+'">'+escHtml(g.name)+'</option>';});}}).catch(function(){});
 
@@ -1239,7 +1242,7 @@ function showAddUserModal(){
     const groupId=document.getElementById('nu_group').value;
     const note=document.getElementById('nu_note').value.trim();
     if(!username){showToast('请输入用户名','error');return;}
-    if(role==='admin'&&!password){showToast('管理员密码不能为空','error');return;}
+    if(!USER_PWD_RE.test(password)){showToast('密码需为6-32位，且首尾不能有空格','error');return;}
     const smode=cqCurrentMode('nu_smode');
     const channelQuotas=(smode==='custom')?cqCollect(document.getElementById('nu_cq_box')):[];
     const r=await fetch('/api/manage/users',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:username,password:password,displayName:displayName,role:role,groupId:groupId,avatar:avatarUrl,note:note,storageMode:smode,channelQuotas:channelQuotas})});
@@ -1260,7 +1263,7 @@ async function showEditUserModal(uid){
     <div class="form-group"><label>用户名</label><input class="input" value="${escHtml(u.username)}" disabled style="opacity:.6"></div>
     <div class="form-group"><label>显示名称</label><input class="input" id="eu_name" value="${escHtml(u.displayName||'')}"></div>
     <div class="form-group"><label>角色</label><select class="select" id="eu_role"><option value="user" ${u.role==='user'?'selected':''}>用户</option><option value="admin" ${u.role==='admin'?'selected':''}>管理员</option></select></div>
-    <div class="form-group" id="eu_pass_group" style="display:${u.role==='admin'?'':'none'}"><label>新密码（留空不修改）</label><input class="input" id="eu_pass" type="password"></div>
+    <div class="form-group" id="eu_pass_group"><label>新密码（留空不修改，6-32位，首尾不能有空格）</label><input class="input" id="eu_pass" type="password" autocomplete="new-password"></div>
     <div class="form-group"><label>所属组</label><select class="select" id="eu_group">${groupOptions}</select></div>
     <div class="form-group"><label>头像</label><div style="display:flex;align-items:center;gap:12px"><div id="eu_avatar_preview" style="width:56px;height:56px;border-radius:50%;background:var(--surface);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;overflow:hidden">${avatarHTML(u,32)}</div><button class="btn btn-ghost btn-sm" id="eu_avatar_pick">上传并裁剪</button></div><input type="file" id="eu_avatar_input" accept="image/*" style="display:none"></div>
     <div class="form-group"><label>备注</label><input class="input" id="eu_note" value="${escHtml(u.note||'')}"></div>
@@ -1270,11 +1273,10 @@ async function showEditUserModal(uid){
   document.getElementById('eu_avatar_pick').addEventListener('click',()=>document.getElementById('eu_avatar_input').click());
   document.getElementById('eu_avatar_input').addEventListener('change',e=>{const file=e.target.files[0];if(file)openAvatarCropper(file,url=>{avatarUrl=url;document.getElementById('eu_avatar_preview').innerHTML='<img src="'+escHtml(url)+'" style="width:100%;height:100%;object-fit:cover">';showToast('头像已就绪','success')})});
   const roleSel=document.getElementById('eu_role');
-  roleSel.addEventListener('change',()=>{document.getElementById('eu_pass_group').style.display=roleSel.value==='admin'?'':'none'});
 
   document.getElementById('eu_submit').addEventListener('click',async()=>{
     const body={displayName:document.getElementById('eu_name').value.trim(),role:roleSel.value,groupId:document.getElementById('eu_group').value,note:document.getElementById('eu_note').value.trim()};
-    const pwd=document.getElementById('eu_pass').value;if(pwd)body.password=pwd;
+    const pwd=document.getElementById('eu_pass').value;if(pwd&&!USER_PWD_RE.test(pwd)){showToast('密码需为6-32位，且首尾不能有空格','error');return}if(pwd)body.password=pwd;
     if(avatarUrl!==undefined)body.avatar=avatarUrl;
     const res=await fetch('/api/manage/users/'+encodeURIComponent(uid),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
     const rr=await res.json();
@@ -1285,6 +1287,15 @@ async function showEditUserModal(uid){
 async function toggleUserStatus(uid,cur){
   const ns=cur==='active'?'disabled':'active';
   try{await fetch('/api/manage/users/'+encodeURIComponent(uid),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:ns})});showToast(ns==='active'?'\u5DF2\u542F\u7528':'\u5DF2\u7981\u7528','success');loadUsers()}catch(e){showToast('\u64CD\u4F5C\u5931\u8D25','error')}
+}
+
+async function unlockUser(uid){
+  try{
+    const r=await fetch('/api/manage/users/'+encodeURIComponent(uid)+'/unlock',{method:'POST',headers:{'Content-Type':'application/json'}});
+    const d=await r.json().catch(()=>({}));
+    if(r.ok&&d.code===0){showToast('已解锁','success');loadUsers()}
+    else{showToast(d.message||'解锁失败','error')}
+  }catch(e){showToast('解锁失败','error')}
 }
 
 async function deleteUser(uid,uname){

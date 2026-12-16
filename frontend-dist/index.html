@@ -416,7 +416,7 @@ const CLOUD_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stro
 const SUN_SVG='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>';
 const MOON_SVG='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
 
-const LOGIN_PAGE='<div class="login-page"><div class="login-card glass"><div class="login-logo"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg></div><div class="login-title">FileStore网盘</div><div class="login-subtitle">your-domain.com</div><input class="input login-input" id="loginInput" type="text" placeholder="请输入用户名" autocomplete="off" autofocus><button class="btn btn-accent login-btn" id="loginBtn">进入网盘</button><div class="login-error" id="loginError"></div><div class="login-rate" id="loginRate"></div><div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--border);font-size:11px;color:var(--text3);line-height:1.7">凭用户名直接进入，无需密码<br>管理员请到 <a href="/admin.html" style="color:var(--accent)">管理后台</a> 登录</div></div></div>';
+const LOGIN_PAGE='<div class="login-page"><div class="login-card glass"><div class="login-logo"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg></div><div class="login-title">FileStore网盘</div><div class="login-subtitle">your-domain.com</div><input class="input login-input" id="loginInput" type="text" placeholder="请输入用户名" autocomplete="username" autofocus><input class="input login-input" id="loginPass" type="password" placeholder="请输入密码" autocomplete="current-password"><button class="btn btn-accent login-btn" id="loginBtn">登录</button><div class="login-error" id="loginError"></div><div class="login-rate" id="loginRate"></div><div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--border);font-size:11px;color:var(--text3);line-height:1.7">请输入用户名和密码登录<br>管理员请到 <a href="/admin.html" style="color:var(--accent)">管理后台</a> 登录</div></div></div>';
 
 function escHtml(s){const d=document.createElement('div');d.textContent=(s===undefined||s===null)?'':s;return d.innerHTML}
 /* ===== 自定义下拉：把原生 <select> 升级成跟随主题的组件（原生 select 仍持有值，所有既有逻辑不变）===== */
@@ -501,7 +501,6 @@ const DROP_OVERLAY='<div class="drop-overlay" id="dropOverlay" style="display:no
 let state={files:[],selected:new Set(),selectMode:false,currentDir:'',search:'',sort:'date-desc',order:'desc',view:'list',nav:'all',uploadChannel:'auto',quota:{used:0,total:0,selfUsed:0,othersUsed:0,available:0},channels:[],r2Quota:{used:0,total:0},theme:localStorage.getItem('theme')||'dark',start:0,count:50,hasMore:true,loading:false,friends:[],chatMessages:[],chatFriend:null,unread:0,currentView:'files',groups:[],activityLogs:[],grants:{grantedByMe:[],grantedToMe:[]},totalCount:0,folders:[],openFolders:new Set(),allFilesOpen:false};
 let currentUserProfile={};
 let chatPollTimerId=null;
-let loginAttempts=0,rateLimitUntil=0;
 
 async function checkSession(){
   const r=await fetch('/api/auth/sessionCheck');
@@ -514,9 +513,32 @@ async function checkSession(){
   showLoginPage();
 }
 
-function showLoginPage(){const app=document.getElementById('app');app.innerHTML=LOGIN_PAGE+'<button class="theme-toggle" id="themeToggle"></button>';updateThemeBtn();document.getElementById('themeToggle').addEventListener('click',toggleTheme);const inp=document.getElementById('loginInput');const btn=document.getElementById('loginBtn');const submit=()=>doLogin();inp.addEventListener('keydown',e=>{if(e.key==='Enter')submit()});btn.addEventListener('click',submit);setTimeout(()=>inp.focus(),100)}
+function showLoginPage(){const app=document.getElementById('app');app.innerHTML=LOGIN_PAGE+'<button class="theme-toggle" id="themeToggle"></button>';updateThemeBtn();document.getElementById('themeToggle').addEventListener('click',toggleTheme);const inp=document.getElementById('loginInput');const pass=document.getElementById('loginPass');const btn=document.getElementById('loginBtn');const submit=()=>doLogin();[inp,pass].forEach(el=>el&&el.addEventListener('keydown',e=>{if(e.key==='Enter')submit()}));btn.addEventListener('click',submit);setTimeout(()=>inp.focus(),100)}
 
-async function doLogin(){const inp=document.getElementById('loginInput');const errEl=document.getElementById('loginError');const rateEl=document.getElementById('loginRate');const btn=document.getElementById('loginBtn');const username=inp.value.trim();if(!username){errEl.textContent='请输入用户名';return}const now=Date.now();if(now<rateLimitUntil){rateEl.textContent='请等待 '+Math.ceil((rateLimitUntil-now)/1000)+' 秒后重试';return}if(loginAttempts>=5){rateLimitUntil=Date.now()+60000;loginAttempts=0;rateEl.textContent='尝试次数过多，请等待 60 秒';return}btn.disabled=true;btn.textContent='登录中...';errEl.textContent='';const r=await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username,authCode:username})});if(r.ok){loginAttempts=0;const d=await r.json();if(d&&d.user)currentUserProfile=d.user;else await loadUserProfile();showMainPage()}else{let msg='用户不存在';try{const d=await r.json();if(d&&d.message)msg=d.message}catch(e){}loginAttempts++;errEl.textContent=msg+'（还可尝试 '+(5-loginAttempts)+' 次）'}btn.disabled=false;btn.textContent='进入网盘'}
+async function doLogin(){
+  const inp=document.getElementById('loginInput');
+  const pass=document.getElementById('loginPass');
+  const errEl=document.getElementById('loginError');
+  const rateEl=document.getElementById('loginRate');
+  const btn=document.getElementById('loginBtn');
+  const username=inp.value.trim();
+  const password=pass?pass.value:'';
+  if(!username){errEl.textContent='请输入用户名';return}
+  if(!/^\S[\s\S]{4,30}\S$/.test(password)){errEl.textContent='密码需为6-32位，且首尾不能有空格';return}
+  btn.disabled=true;btn.textContent='登录中...';errEl.textContent='';rateEl.textContent='';
+  try{
+    const r=await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:username,password:password})});
+    const d=await r.json().catch(()=>({}));
+    if(r.ok){
+      if(d&&d.user)currentUserProfile=d.user;else await loadUserProfile();
+      showMainPage();
+    }else{
+      errEl.textContent=(d&&d.message)||'登录失败';
+      if(d&&d.lockedUntil){try{rateEl.textContent='锁定至 '+new Date(d.lockedUntil).toLocaleString('zh-CN')}catch(e){}}
+    }
+  }catch(e){errEl.textContent='网络错误，请重试'}
+  btn.disabled=false;btn.textContent='登录';
+}
 
 async function doLogout(){await fetch('/api/auth/logout',{method:'POST'});stopChatPoll();showLoginPage()}
 

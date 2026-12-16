@@ -25,6 +25,10 @@ export async function onRequest(context) {
         try {
             const body = await request.json();
             const { displayName, avatar, username } = body;
+            // 前台资料接口不提供密码修改能力；密码只能由管理员在后台设置
+            if (body.password !== undefined || body.newPassword !== undefined || body.oldPassword !== undefined || body.password_salt !== undefined) {
+                return new Response(JSON.stringify({ code: -1, message: '前台不允许修改密码' }), { status: 403, headers: { 'content-type': 'application/json' } });
+            }
             if (username !== undefined) {
                 if (username.length < 2 || username.length > 32) return new Response(JSON.stringify({ code: -1, message: '用户名长度需在2-32之间' }), { status: 400, headers: { 'content-type': 'application/json' } });
                 const existing = await db.prepare('SELECT id FROM users WHERE username = ? AND id != ?').bind(username, userId).first();
