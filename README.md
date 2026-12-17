@@ -64,7 +64,7 @@ FileStore 是一个基于 **Cloudflare Pages** 搭建的免费自建网盘。无
 | 🔍 在线预览 | 图片/视频/音频/文本在线预览 |
 | 📊 操作日志 | 90 天操作记录，全链路追踪 |
 | 🔐 管理后台 | 用户管理、通道配置、系统设置 |
-| 🛡 API Token | 管理员创建 upload/list/delete/manage 权限 Token，创建后只显示一次 |
+| 🛡 API Token | 管理员创建 upload/list/delete/share/manage 权限 Token，创建后只显示一次 |
 | ⚙ 系统设置 | 站点标题、描述、默认上传通道、公告、上传大小限制，保存后回写表单和前台页面 |
 
 ## 🚀 部署指南
@@ -146,7 +146,7 @@ FileStore 是一个基于 **Cloudflare Pages** 搭建的免费自建网盘。无
 
 后台「API TOKEN」只允许管理员会话或带 `manage` 权限的管理员 Token 访问：
 
-- Token 权限包括 `upload`、`list`、`delete`、`manage`；`manage` 等同完整后台权限，请只签发给可信自动化程序。
+- Token 权限包括 `upload`、`list`、`delete`、`share`、`manage`；`share` 用于 `/api/file/shares*`，Token 调用时必须用 `username` 指定分享归属用户；`manage` 等同完整后台权限，请只签发给可信自动化程序。
 - 完整 Token 只在创建成功时显示一次；服务端只保存 SHA-256 哈希，之后不能再次查看，请立即保存。
 - Token 使用 `Authorization: Bearer <token>`（或直接传 token）调用接口；泄露后请在后台删除并重新创建。
 - Token 的权限按接口要求校验；普通用户会话不能签发、查看或删除 API Token。
@@ -268,7 +268,7 @@ FileStore is a **free self-hosted cloud storage** solution built on **Cloudflare
 | 🔍 Online Preview | Image/video/audio/text preview |
 | 📊 Activity Logs | 90-day operation history |
 | 🔐 Admin Panel | User management, channel config, system settings |
-| 🛡 API Tokens | Admin-created tokens with upload/list/delete/manage permissions, shown once |
+| 🛡 API Tokens | Admin-created tokens with upload/list/delete/share/manage permissions, shown once |
 | ⚙ System Settings | Site title, description, default upload channel, announcement, upload size limit persist and render in the UI |
 
 ## 🚀 Deployment Guide
@@ -343,7 +343,7 @@ Admin → System Settings stores the site title, site description, default uploa
 ### API Token Security
 
 - The API Token page requires an administrator session or a manage-scoped admin token.
-- Scopes are `upload`, `list`, `delete`, and `manage`; `manage` grants full admin capability, so issue it only to trusted automation.
+- Scopes are `upload`, `list`, `delete`, `share`, and `manage`; `share` is for `/api/file/shares*` and requires a `username` to identify the share owner; `manage` grants full admin capability, so issue it only to trusted automation.
 - The full token is shown once at creation. Only its SHA-256 hash is stored, so it cannot be revealed later.
 - Send it as `Authorization: Bearer <token>` (or as the raw token). Delete and recreate a leaked token.
 - WebDAV uses a hidden internal token and requires a configured WebDAV username and password.

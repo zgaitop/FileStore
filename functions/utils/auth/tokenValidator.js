@@ -6,7 +6,7 @@ import { isExpired } from './tokenExpiration.js';
  * 验证API Token权限
  * @param {Request} request - 请求对象
  * @param {Object} db - 数据库适配器
- * @param {string} requiredPermission - 需要的权限 ('upload', 'delete', 'list')
+ * @param {string} requiredPermission - 需要的权限 ('upload', 'delete', 'list', 'share')
  * @returns {Promise<{valid: boolean, error?: string}>}
  */
 export async function validateApiToken(request, db, requiredPermission) {
@@ -46,8 +46,10 @@ export async function validateApiToken(request, db, requiredPermission) {
         const perms = tokenData.permissions || [];
         // 兼容：历史上界面能勾选的 'read' 从未被任何接口消费；
         // 现在把 'read' 当作 'list' 的同义词，老 Token 不至于失效。
+        // manage 是完整后台权限，也允许调用文件分享 API。
         const ok = perms.includes(requiredPermission) ||
-            (requiredPermission === 'list' && perms.includes('read'));
+            (requiredPermission === 'list' && perms.includes('read')) ||
+            (requiredPermission === 'share' && perms.includes('manage'));
         if (!ok) {
             return { valid: false, error: `缺少${requiredPermission}权限` };
         }

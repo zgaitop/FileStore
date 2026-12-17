@@ -1,9 +1,12 @@
 /**
- * 文件分享 API（需登录）
+ * 文件分享 API
+ * - user_session: 分享归属当前登录用户（GUI 使用，不需要 username）
+ * - API Token: 需要 share 权限（manage 兼容），必须用 username 指定分享归属用户
  * POST   : 创建分享链接（可带提取码与有效期）；shareType=friend 时退化为好友直发
  * GET    : 查询分享记录，?fileId= 只看某个文件的
+ * DELETE : 取消分享
  */
-import { getSessionUser } from '../../utils/auth/currentUser.js';
+import { resolveShareActor } from '../../utils/auth/shareAuth.js';
 import { logActivity } from '../../utils/activityLog.js';
 import { canAccessFile } from '../../utils/auth/fileAccess.js';
 
@@ -12,11 +15,24 @@ const ALLOWED_EXPIRES = [1, 24, 72, 168, 720];
 export async function onRequest(context) {
     const { request, env } = context;
     const db = env.img_d1;
-
-    const me = await getSessionUser(env, request);
-    if (!me) return json({ code: -1, message: '未登录' }, 401);
-
     const url = new URL(request.url);
+
+    // POST 的 username 与分享选项都在 JSON body 中，其他方法从 query 取 username
+    let body = null;
+    if (request.method === 'POST') {
+        try {
+            body = await request.json();
+        } catch (e) {
+            return json({ code: -1, message: '请求体不是有效 JSON' }, 400);
+        }
+    }
+
+    const username = request.method === 'POST'
+        ? (body && typeof body.username === 'string' ? body.username : '')
+        : (url.searchParams.get('username') || '');
+    const auth = await resolveShareActor(env, request, username);
+    if (!auth.ok) return json({ code: -1, message: auth.message }, auth.status);
+    const me = auth.actor;
 
     if (request.method === 'GET') {
         const fileId = url.searchParams.get('fileId');
@@ -38,10 +54,16 @@ export async function onRequest(context) {
     }
 
     if (request.method === 'POST') {
-        const body = await request.json();
+        if (!body || typeof body !== 'object') {
+            return json({ code: -1, message: '请求体必须是 JSON 对象' }, 400);
+        }
         const { fileId, shareType, sharedWith, hasCode, code, expiresHours } = body;
         if (!fileId) return json({ code: -1, message: '缺少文件ID' }, 400);
-        const access = await canAccessFile(context, fileId, { write: false });
+        // API Token 在现有认证体系中等同管理员；文件访问检查按 admin 处理。
+        const accessContext = auth.viaToken
+            ? { ...context, data: { ...(context.data || {}), auth: { authorized: true, authType: 'admin' } } }
+            : context;
+        const access = await canAccessFile(accessContext, fileId, { write: false });
         if (!access.allowed) return json({ code: -1, message: access.message }, access.status || 403);
 
         // 好友直发：不带 token，仅记录授权关系（聊天发文件用）

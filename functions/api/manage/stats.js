@@ -29,6 +29,7 @@ export async function onRequest(context) {
         const result = await readIndex(context, {
             count: -1,
             scope,
+            includeSubdirFiles: true,
         });
 
         let todayUploads = 0;

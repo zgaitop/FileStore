@@ -308,7 +308,7 @@ const ICONS = {chart:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
 const DL_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>';const TRASH_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>';const EDIT_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>';const COPY_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';const PLUS_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>';const PLUG_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2v6"/><path d="M15 2v6"/><path d="M6 8h12v3a6 6 0 0 1-12 0z"/><path d="M12 17v5"/></svg>';const SPIN_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="ch-spin"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg>';const CHECK_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>';const LOGOUT_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>';
 function getThemeIcon(){return localStorage.getItem('adminTheme')==='light'?'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>':'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>'}
 
-let state={theme:localStorage.getItem('adminTheme')||'dark',page:'dashboard',files:[],fileStart:0,fileCount:50,fileHasMore:true,fileSearch:'',fileFilter:'all',selected:new Set(),selectMode:false,config:{},channels:[],tokens:[],stats:{}};
+let state={theme:localStorage.getItem('adminTheme')||'dark',page:'dashboard',files:[],fileStart:0,fileCount:50,fileHasMore:true,fileSearch:'',fileFilter:'all',fileDir:'',fileDirectories:[],fileTotalCount:0,selected:new Set(),selectMode:false,config:{},channels:[],tokens:[],stats:{}};
 function escHtml(s){const d=document.createElement('div');d.textContent=s;return d.innerHTML}
 // 属性值转义（写进 value="…" / data-*="…" 用；admin 以前只有 escHtml，通道模块需要它）
 function escAttr(s){return String(s===undefined||s===null?'':s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
@@ -796,7 +796,7 @@ async function renderPage(){
 
 async function renderDashboard(area){
   let stats={totalFiles:0,totalSize:0,r2Used:0,r2Total:0,tgFiles:0,todayUploads:0,weekUploads:0,recentFiles:[]};
-  try{const r=await fetch('/api/manage/list?start=0&count=10');const d=await r.json();if(d.code===0&&d.data){const files=d.data.files||[];stats.recentFiles=files;stats.totalFiles=d.data.totalCount||files.length;}}
+  try{const r=await fetch('/api/manage/list?start=0&count=10&recursive=true');const d=await r.json();if(d.code===0&&d.data){const files=d.data.files||[];stats.recentFiles=files;stats.totalFiles=d.data.totalCount||files.length;}}
   catch(e){}
   try{const r=await fetch('/api/manage/quota');const d=await r.json();if(d.code===0&&d.data){stats.totalSize=d.data.used||0;stats.r2Total=d.data.total||0;}}
   catch(e){}
@@ -840,46 +840,115 @@ async function renderDashboard(area){
 
 async function renderFilesPage(area){
   state.fileStart=0;state.fileHasMore=true;state.files=[];state.selected.clear();
-  area.innerHTML=`<div class="section-title">\u6587\u4EF6\u7BA1\u7406</div>
-  <div class="toolbar"><div class="toolbar-left"><input class="input" id="fileSearch" placeholder="\u641C\u7D22\u6587\u4EF6..." style="width:220px"><select class="select" id="fileFilter" style="width:130px"><option value="all">\u5168\u90E8\u901A\u9053</option><option value="cfr2">R2</option><option value="telegram">Telegram</option></select><button class="multi-btn" id="adminMultiBtn" title="开启多选"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>多选<span class="cnt" id="adminMultiCount">0</span></button></div><div class="toolbar-right"><span id="fileCount" style="font-size:12px;color:var(--text3)"></span></div></div>
-  <div class="batch-bar" id="fileBatchBar" style="display:none"><span id="fileBatchCount"></span><button class="btn btn-ghost btn-sm" id="fileBatchDown">${DL_SVG} \u4E0B\u8F7D</button><button class="btn btn-danger btn-sm" id="fileBatchDel">${TRASH_SVG} \u5220\u9664</button><button class="btn btn-ghost btn-sm" id="fileBatchClear">\u53D6\u6D88\u9009\u62E9</button></div>
+  state.fileSearch='';state.fileFilter='all';state.fileDir='';state.fileDirectories=[];state.fileTotalCount=0;
+  area.innerHTML=`<div class="section-title">文件管理</div>
+  <div class="toolbar"><div class="toolbar-left"><input class="input" id="fileSearch" placeholder="搜索文件..." style="width:220px"><select class="select" id="fileFilter" style="width:160px"><option value="all">全部通道</option></select><button class="multi-btn" id="adminMultiBtn" title="开启多选"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>多选<span class="cnt" id="adminMultiCount">0</span></button></div><div class="toolbar-right"><span id="fileCount" style="font-size:12px;color:var(--text3)"></span></div></div>
+  <div class="batch-bar" id="fileBatchBar" style="display:none"><span id="fileBatchCount"></span><button class="btn btn-ghost btn-sm" id="fileBatchDown">${DL_SVG} 下载</button><button class="btn btn-danger btn-sm" id="fileBatchDel">${TRASH_SVG} 删除</button><button class="btn btn-ghost btn-sm" id="fileBatchClear">取消选择</button></div>
+  <div id="fileBreadcrumb" style="font-size:12px;color:var(--text3);margin-bottom:8px"></div>
+  <div id="adminFolderList" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px"></div>
   <div id="fileTableWrap"><div class="loading"><div class="spinner"></div></div></div>
   <div class="pagination" id="filePagination"></div>`;
+  await setupAdminChannelFilter();
   document.getElementById('fileSearch').addEventListener('input',debounceFileSearch);
   document.getElementById('adminMultiBtn').addEventListener('click',()=>toggleAdminMultiSelect());
-  document.getElementById('fileFilter').addEventListener('change',()=>{state.fileFilter=document.getElementById('fileFilter').value;loadAdminFiles(true)});
+  document.getElementById('fileFilter').addEventListener('change',()=>{state.fileFilter=document.getElementById('fileFilter').value;state.selected.clear();loadAdminFiles(true)});
   document.getElementById('fileBatchClear').addEventListener('click',()=>{state.selected.clear();updateFileBatchBar();renderFileTable()});
   document.getElementById('fileBatchDown').addEventListener('click',batchAdminDownload);
   document.getElementById('fileBatchDel').addEventListener('click',batchAdminDelete);
   await loadAdminFiles(true);
 }
+
+async function setupAdminChannelFilter(){
+  const sel=document.getElementById('fileFilter');if(!sel)return;
+  let channels=[];
+  try{const r=await fetch('/api/channels');const d=await r.json();if(d.code===0&&Array.isArray(d.data))channels=d.data;}catch(e){}
+  const seen=new Set();let html='<option value="all">全部通道</option>';
+  for(const c of channels){
+    if(c.connectable===false)continue;
+    const val=c.type||c.channel||c.key||'';
+    if(!val||seen.has(val))continue;
+    seen.add(val);
+    html+='<option value="'+escAttr(val)+'">'+escHtml(c.displayName||c.label||c.name||val)+'</option>';
+  }
+  sel.innerHTML=html;
+  if(state.fileFilter&&seen.has(state.fileFilter))sel.value=state.fileFilter;else{state.fileFilter='all';sel.value='all';}
+}
+
+function fileDirPath(f){
+  return f.directory||(f.id&&String(f.id).includes('/')?String(f.id).slice(0,String(f.id).lastIndexOf('/')+1):'')||'/';
+}
+
+function renderAdminBreadcrumb(){
+  const el=document.getElementById('fileBreadcrumb');if(!el)return;
+  const dir=(state.fileDir||'').replace(/^\/+|\/+$/g,'');
+  const parts=dir?dir.split('/').filter(Boolean):[];
+  let html='<a href="#" data-dir="" style="color:var(--accent);text-decoration:none">根目录</a>';
+  let acc='';
+  for(const p of parts){
+    acc+=(acc?'/':'')+p;
+    html+=' <span style="color:var(--text3)">/</span> <a href="#" data-dir="'+escAttr(acc)+'" style="color:var(--accent);text-decoration:none">'+escHtml(p)+'</a>';
+  }
+  el.innerHTML=html;
+  el.querySelectorAll('a[data-dir]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();state.fileDir=a.dataset.dir||'';state.selected.clear();loadAdminFiles(true)}));
+}
+
+function renderAdminFolders(){
+  const el=document.getElementById('adminFolderList');if(!el)return;
+  if(state.fileSearch){el.innerHTML='';return;}
+  const dirs=Array.isArray(state.fileDirectories)?state.fileDirectories:[];
+  if(!dirs.length){el.innerHTML='';return;}
+  el.innerHTML=dirs.map(d=>{
+    const name=String(d||'').split('/').filter(Boolean).pop()||d||'';
+    return '<button type="button" class="btn btn-ghost btn-sm" data-folder="'+escAttr(d)+'" title="'+escAttr(d)+'" style="display:inline-flex;align-items:center;gap:6px"><span style="width:16px;height:16px;display:flex">'+ICONS.folder+'</span>'+escHtml(name)+'</button>';
+  }).join('');
+  el.querySelectorAll('[data-folder]').forEach(b=>b.addEventListener('click',()=>{state.fileDir=b.dataset.folder||'';state.selected.clear();loadAdminFiles(true)}));
+}
+
 let fileSearchTimer;
-function debounceFileSearch(){clearTimeout(fileSearchTimer);fileSearchTimer=setTimeout(()=>{state.fileSearch=document.getElementById('fileSearch').value;loadAdminFiles(true)},300)}
+function debounceFileSearch(){clearTimeout(fileSearchTimer);fileSearchTimer=setTimeout(()=>{state.fileSearch=document.getElementById('fileSearch').value;state.selected.clear();loadAdminFiles(true)},300)}
+
 async function loadAdminFiles(reset){
   if(reset){state.fileStart=0;state.files=[];state.fileHasMore=true;}
+  state.selected.clear();
   const params=new URLSearchParams({start:state.fileStart,count:state.fileCount,search:state.fileSearch});
+  if(state.fileDir)params.set('dir',state.fileDir);
+  if(state.fileSearch)params.set('recursive','true');
   if(state.fileFilter!=='all')params.set('channel',state.fileFilter);
   try{
     const r=await fetch('/api/manage/list?'+params);const d=await r.json();
     if(d.code===0&&d.data){
       const files=Array.isArray(d.data)?d.data:(d.data.files||[]);
-      if(reset)state.files=files;else state.files=[...state.files,...files];
-      state.fileHasMore=files.length>=state.fileCount;state.fileStart+=files.length;
+      state.files=files;
+      const total=Number(d.data.totalCount);
+      state.fileTotalCount=Number.isFinite(total)?total:state.files.length;
+      const direct=Number(d.data.directFileCount);
+      const pageTotal=state.fileSearch?(Number.isFinite(total)?total:files.length):(Number.isFinite(direct)?direct:files.length);
+      state.fileHasMore=(state.fileStart+files.length)<pageTotal;
+      if(reset)state.fileDirectories=Array.isArray(d.data.directories)?d.data.directories:[];
+    }else if(reset){
+      state.fileDirectories=[];state.fileTotalCount=0;
+      if(d&&d.message)showToast(d.message,'error');
     }
-  }catch(e){showToast('\u52A0\u8F7D\u6587\u4EF6\u5931\u8D25','error');}
-  renderFileTable();updateFilePagination();
-  const cnt=document.getElementById('fileCount');if(cnt)cnt.textContent='\u5171 '+state.files.length+' \u4E2A\u6587\u4EF6';
+  }catch(e){showToast('加载文件失败','error');}
+  renderAdminBreadcrumb();renderAdminFolders();renderFileTable();updateFilePagination();
+  const cnt=document.getElementById('fileCount');if(cnt)cnt.textContent='共 '+state.fileTotalCount+' 个文件';
 }
+
 function renderFileTable(){
   const wrap=document.getElementById('fileTableWrap');if(!wrap)return;
-  if(state.files.length===0){wrap.innerHTML='<div class="empty-state"><p>\u6CA1\u6709\u6587\u4EF6</p></div>';return;}
+  if(state.files.length===0){
+    const msg=state.fileSearch?'没有找到匹配的文件':(state.fileDirectories&&state.fileDirectories.length?'请选择上方目录查看文件':'没有文件');
+    wrap.innerHTML='<div class="empty-state"><p>'+msg+'</p></div>';return;
+  }
   let rows=state.files.map(f=>{
     const icon=getFileIcon(f);const ch=state.selected.has(f.id);
     const date=f.uploadTime?new Date(f.uploadTime).toLocaleString('zh-CN'):'--';
-    const fid=escHtml(f.id);const fname=escHtml(f.fileName||f.name||f.id);
-    return '<tr data-id="'+fid+'"'+(ch?' class="is-picked"':'')+'><td class="cb-cell"><label class="cbx"><input type="checkbox" '+(ch?'checked':'')+' data-fid="'+fid+'"><span class="cbx-box"></span></label></td><td><div class="file-name"><div class="file-icon" style="background:'+icon.bg+'">'+icon.emoji+'</div><span class="file-name-text">'+fname+'</span></div></td><td class="file-size">'+formatSizeB(f.fileSize||f.size||0)+'</td><td class="file-date">'+date+'</td><td class="file-channel">'+getChannelBadge(f.uploadChannel||f.channel)+'</td><td><div class="file-actions"><button class="file-action" data-act="download" data-fid="'+fid+'" title="\u4E0B\u8F7D">'+DL_SVG+'</button><button class="file-action" data-act="rename" data-fid="'+fid+'" title="\u91CD\u547D\u540D">'+EDIT_SVG+'</button><button class="file-action del" data-act="delete" data-fid="'+fid+'" title="\u5220\u9664">'+TRASH_SVG+'</button></div></td></tr>';
+    const fid=escAttr(f.id);const fname=escHtml(f.fileName||f.name||f.id);
+    const owner=escHtml(f.ownerName||f.ownerId||'--');
+    const dir=fileDirPath(f);
+    return '<tr data-id="'+fid+'"'+(ch?' class="is-picked"':'')+'><td class="cb-cell"><label class="cbx"><input type="checkbox" '+(ch?'checked':'')+' data-fid="'+fid+'"><span class="cbx-box"></span></label></td><td><div class="file-name"><div class="file-icon" style="background:'+icon.bg+'">'+icon.emoji+'</div><span class="file-name-text">'+fname+'</span></div></td><td style="font-size:12px">'+owner+'</td><td style="font-size:12px;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="'+escAttr(dir)+'">'+escHtml(dir)+'</td><td class="file-size">'+formatSizeB(f.fileSize||f.size||0)+'</td><td class="file-date">'+date+'</td><td class="file-channel">'+getChannelBadge(f.uploadChannel||f.channel)+'</td><td><div class="file-actions"><button class="file-action" data-act="download" data-fid="'+fid+'" title="下载">'+DL_SVG+'</button><button class="file-action" data-act="rename" data-fid="'+fid+'" title="重命名">'+EDIT_SVG+'</button><button class="file-action del" data-act="delete" data-fid="'+fid+'" title="删除">'+TRASH_SVG+'</button></div></td></tr>';
   }).join('');
-  wrap.innerHTML='<table class="file-table"><thead><tr><th class="cb-cell"><label class="cbx" title="\u5168\u9009"><input type="checkbox" id="fileSelectAll"><span class="cbx-box"></span></label></th><th>\u6587\u4EF6\u540D</th><th>\u5927\u5C0F</th><th>\u4E0A\u4F20\u65F6\u95F4</th><th>\u901A\u9053</th><th style="width:120px">\u64CD\u4F5C</th></tr></thead><tbody>'+rows+'</tbody></table>';
+  wrap.innerHTML='<table class="file-table"><thead><tr><th class="cb-cell"><label class="cbx" title="全选"><input type="checkbox" id="fileSelectAll"><span class="cbx-box"></span></label></th><th>文件名</th><th>所有者</th><th>目录路径</th><th>大小</th><th>上传时间</th><th>通道</th><th style="width:120px">操作</th></tr></thead><tbody>'+rows+'</tbody></table>';
   wrap.classList.toggle('select-mode',state.selectMode);
   const mb=document.getElementById('adminMultiBtn');if(mb){mb.classList.toggle('active',state.selectMode);mb.title=state.selectMode?'退出多选':'开启多选'}
   document.getElementById('fileSelectAll').addEventListener('change',e=>{if(e.target.checked)state.files.forEach(f=>state.selected.add(f.id));else state.selected.clear();updateFileBatchBar();renderFileTable()});
@@ -889,6 +958,7 @@ function renderFileTable(){
   });
   wrap.querySelectorAll('tr[data-id]').forEach(tr=>{tr.addEventListener('click',e=>{if(!state.selectMode)return;if(e.target.closest('.cbx')||e.target.closest('.file-action'))return;const fid=tr.dataset.id;if(state.selected.has(fid))state.selected.delete(fid);else state.selected.add(fid);updateFileBatchBar();const cb=wrap.querySelector('input[data-fid="'+CSS.escape(fid)+'"]');if(cb)cb.checked=state.selected.has(fid);tr.classList.toggle('is-picked',state.selected.has(fid))})});
 }
+
 function handleFileAction(act,fid){
   const f=state.files.find(x=>x.id===fid);if(!f)return;
   if(act==='download'){const a=document.createElement('a');a.href=f.src||f.url||('/file/'+f.id);a.download=f.fileName||f.name||f.id.split('/').pop();a.click();}
@@ -920,7 +990,8 @@ function batchAdminDownload(){state.selected.forEach(fid=>{const f=state.files.f
 function batchAdminDelete(){const files=Array.from(state.selected).map(id=>state.files.find(f=>f.id===id)).filter(Boolean);if(files.length>0)showDeleteModal(files)}
 function updateFilePagination(){
   const pg=document.getElementById('filePagination');if(!pg)return;
-  pg.innerHTML=`<button ${state.fileStart<=state.fileCount?'disabled':''} onclick="state.fileStart=Math.max(0,state.fileStart-state.fileCount*2);loadAdminFiles(false)">\u4E0A\u4E00\u9875</button><span>\u7B2C ${Math.floor(state.fileStart/state.fileCount)+1} \u9875</span><button ${!state.fileHasMore?'disabled':''} onclick="loadAdminFiles(false)">\u4E0B\u4E00\u9875</button>`;
+  const page=Math.floor(state.fileStart/state.fileCount)+1;
+  pg.innerHTML=`<button ${state.fileStart<=0?'disabled':''} onclick="state.fileStart=Math.max(0,state.fileStart-state.fileCount);loadAdminFiles(false)">\u4E0A\u4E00\u9875</button><span>\u7B2C ${page} \u9875</span><button ${!state.fileHasMore?'disabled':''} onclick="state.fileStart+=state.fileCount;loadAdminFiles(false)">\u4E0B\u4E00\u9875</button>`;
 }
 
 async function renderUsersPage(area){
@@ -1599,7 +1670,7 @@ async function renderTokensPage(area){
     tokens=(d&&d.data&&Array.isArray(d.data.tokens))?d.data.tokens:(Array.isArray(d.tokens)?d.tokens:[]);
   }catch(e){}
   state.tokens=tokens;
-  const permLabel={'upload':'上传','list':'读取列表','read':'读取列表','delete':'删除','manage':'管理'};
+  const permLabel={'upload':'上传','list':'读取列表','read':'读取列表','delete':'删除','share':'分享','manage':'管理'};
   let rows=tokens.map(t=>{
     const date=t.createdAt?new Date(t.createdAt).toLocaleDateString('zh-CN'):'--';
     const exp=t.expiresAt?new Date(t.expiresAt).toLocaleDateString('zh-CN'):'永久';
@@ -1654,19 +1725,35 @@ function tokenGuideHTML(){
   +'  -H "Authorization: Bearer imgbed_xxxxxxxx"\n\n'
   +'# 删除文件\n'
   +'curl -X DELETE "https://your-domain.com/api/manage/delete/<fileId>" \\\n'
-  +'  -H "Authorization: Bearer imgbed_xxxxxxxx"')
+  +'  -H "Authorization: Bearer imgbed_xxxxxxxx"\n\n'
+  +'# 查看公开分享信息（无需 Token）\n'
+  +'curl "https://your-domain.com/api/share/<token>?code=1234"\n\n'
+  +'# 下载公开分享文件（无需 Token）\n'
+  +'curl -L "https://your-domain.com/api/share/<token>/download?code=1234" -o shared-file')
   +'</pre>'
   +'<div class="section-title" style="font-size:14px;margin-top:14px">权限边界（重要）</div>'
   +'<table class="file-table"><thead><tr><th style="width:110px">权限</th><th>作用范围</th></tr></thead><tbody>'
   +'<tr><td><strong>上传</strong> upload</td><td><code>/upload/**</code>（含 HuggingFace 分片上传接口）</td></tr>'
   +'<tr><td><strong>读取列表</strong> list</td><td><code>/api/manage/list</code>、<code>/api/manage/batch/list</code>（只读，不能改）</td></tr>'
   +'<tr><td><strong>删除</strong> delete</td><td><code>/api/manage/delete/*</code>、<code>/api/manage/delete/batch</code></td></tr>'
+  +'<tr><td><strong>分享</strong> share</td><td><code>/api/file/shares</code>、<code>/api/file/shares/&lt;id&gt;</code>（API Token 调用时需带 <code>username</code> 指定分享归属用户；<code>manage</code> 也兼容）</td></tr>'
   +'<tr><td><strong>管理</strong> manage</td><td><code>/api/manage/**</code> 其余全部：重命名 / 移动 / 标签 / 系统设置 / 用户 / 分组 / 配额 / <strong>本页的 Token 管理</strong>，以及 <code>/file/*</code> 的管理操作</td></tr>'
   +'</tbody></table>'
+  +'<div class="section-title" style="font-size:14px;margin-top:14px">分享相关接口（user_session 或 API Token）</div>'
+  +'<table class="file-table"><thead><tr><th style="width:260px">接口</th><th style="width:95px">方法</th><th>鉴权与说明</th></tr></thead><tbody>'
+  +'<tr><td><code>/api/share/&lt;token&gt;</code></td><td>GET</td><td><strong>公开接口</strong>，无需登录、无需 Token。读取分享信息（文件名、大小、上传时间、下载/浏览次数、脱敏后的 owner）。分享带提取码时需加 <code>?code=xxxx</code>；未提供正确提取码只返回 hasCode/verified:false。</td></tr>'
+  +'<tr><td><code>/api/share/&lt;token&gt;/download</code></td><td>GET</td><td><strong>公开接口</strong>，无需登录、无需 Token。带提取码时需加 <code>?code=xxxx</code>，错误返回 403；成功返回文件并累计下载次数。</td></tr>'
+  +'<tr><td><code>/api/file/shares</code></td><td>GET/POST/DELETE</td><td>创建/查询/取消分享（链接分享或好友直发）。支持两种调用方式：<strong>user_session</strong>（自动用当前登录用户，无需 username）或 <strong>API Token</strong>（需要 share 权限，manage 兼容，并且必须用 username 指定分享归属用户；POST 的所有参数都放 JSON body，GET/DELETE 把 username 放 query）。GET 可按 ?fileId 查；POST 用 fileId、hasCode、code、expiresHours（1/24/72/168/720），好友直发用 shareType=friend + sharedWith（填好友用户 ID）；DELETE 用 ?id 或 ?token 取消指定用户的分享。<code>DELETE /api/file/shares/&lt;id&gt;</code> 同样支持 user_session 或 API Token（Token 需 username），且只能取消归属该用户的分享。</td></tr>'
+  +'<tr><td><code>/api/groups/&lt;id&gt;/share-personal</code></td><td>PUT</td><td>切换组内“共享个人文件”，需 user_session 且为组成员，不认 API Token。</td></tr>'
+  +'<tr><td><code>/api/groups/&lt;id&gt;/chat/share-file</code></td><td>POST</td><td>在群聊中分享文件，需 user_session 且为组成员，不认 API Token。</td></tr>'
+  +'</tbody></table>'
+  +'<div style="font-size:12.5px;color:var(--text3);line-height:1.8;margin-top:8px">API Token 的权限为 upload / list / delete / share / manage。文件分享 API（<code>/api/file/shares*</code>）可用 <strong>share</strong> 权限（manage 也兼容）调用，但必须用 <code>username</code> 指定分享归属用户；user_session 调用不需要 username。群内分享仍只认 user_session。公开分享链接与下载接口无需任何认证。</div>'
+  +'<div style="font-size:12.5px;color:var(--text3);line-height:1.8;margin-top:8px">API Token 创建分享的 JSON 示例：<code>{"username":"your_user","fileId":"your/file.png","hasCode":true,"code":"1234","expiresHours":24}</code></div>'
+  +'<div style="font-size:12.5px;color:var(--text3);line-height:1.8;margin-top:8px">删除示例：<code>DELETE /api/file/shares?username=your_user&amp;token=&lt;shareToken&gt;</code></div>'
   +'<ul style="font-size:12.5px;color:var(--text3);line-height:1.9;margin:12px 0 0;padding-left:18px">'
-  +'<li>鉴权优先级：<strong>任何接口</strong>都先验 Token。Token 一旦校验通过，系统内部身份就<strong>等同于管理员</strong>，权限数组只决定「该接口要求的权限项有没有勾」。</li>'
+  +'<li>鉴权优先级：<strong>走统一鉴权的接口</strong>（/api/manage/**、/upload/**、/file/** 等）会先验 Token。Token 一旦校验通过，系统内部身份就<strong>等同于管理员</strong>，权限数组只决定「该接口要求的权限项有没有勾」；公开分享访问接口（<code>/api/share/*</code>）不走 Token，文件分享管理接口（<code>/api/file/shares*</code>）使用 share 权限（见上表）。</li>'
   +'<li>所以 <strong>manage 拥有完整后台权限</strong>（可改系统设置、增删用户、甚至再签发新 Token），签发请谨慎。</li>'
-  +'<li>Token <strong>不适用</strong>于只认用户会话的业务接口：我的好友 / 网盘授权 / 私聊 / 操作日志 / 分享记录 ——这些必须用网盘页登录后的会话。</li>'
+  +'<li>Token <strong>不适用</strong>于只认用户会话的业务接口：我的好友 / 网盘授权 / 私聊 / 操作日志 / 群内分享 ——这些必须使用网盘页登录后的 <code>user_session</code>；文件分享 <code>/api/file/shares*</code> 支持 Token，但需要 <code>share</code> 权限和 <code>username</code>。</li>'
   +'<li>Token 只保存 SHA-256 哈希，创建后不能再次查看完整值；泄露后立刻在本页删除重建。</li>'
   +'<li>Token 走 HTTPS 明文传输，请勿放进前端代码或公开仓库；只把 Token 保存在可信的自动化环境中。</li>'
   +'<li>勾选「读取列表」= 勾选 list（历史上还有 <code>read</code> 项，从未被任何接口使用，现已作为 list 的同义词兼容）。</li>'
@@ -1682,6 +1769,7 @@ function showCreateTokenModal(){
         <label class="chk"><input type="checkbox" value="upload" class="token-perm" checked><span class="cbx-box"></span>上传 <span style="color:var(--text3);font-size:12px">（upload/**）</span></label>
         <label class="chk"><input type="checkbox" value="list" class="token-perm" checked><span class="cbx-box"></span>读取列表 <span style="color:var(--text3);font-size:12px">（api/manage/list，只读）</span></label>
         <label class="chk"><input type="checkbox" value="delete" class="token-perm"><span class="cbx-box"></span>删除 <span style="color:var(--text3);font-size:12px">（api/manage/delete/*）</span></label>
+        <label class="chk"><input type="checkbox" value="share" class="token-perm"><span class="cbx-box"></span>分享 <span style="color:var(--text3);font-size:12px">（api/file/shares，API Token 调用需带 username）</span></label>
         <label class="chk"><input type="checkbox" value="manage" class="token-perm"><span class="cbx-box"></span>管理 <span style="color:var(--red);font-size:12px">（等于完整后台权限）</span></label>
       </div></div>
     <div class="form-group"><label>过期日期 (可选)</label><input class="input" id="tokenExpiry" type="date"></div>
